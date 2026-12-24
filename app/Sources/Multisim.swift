@@ -15,6 +15,10 @@ final class Multisim {
     private static let program = prefix.appendingPathComponent(
         "drive_c/Program Files (x86)/National Instruments/Circuit Design Suite 14.2/multisim.exe")
     static let log = home.appendingPathComponent("Library/Logs/Multisim 14.2 for Mac.log")
+    /// What Wine prints while Multisim runs: errors, and where a crash happened.
+    static let runLog = home.appendingPathComponent("Library/Logs/Multisim 14.2 while running.log")
+    /// Where in Multisim the last crash happened. Wine writes it, see setup.sh.
+    static let crashLog = prefix.appendingPathComponent("drive_c/windows/temp/crash.txt")
 
     /// This app keeps its own copy of Wine. One in Applications comes from
     /// installing with a script instead.
@@ -42,35 +46,91 @@ final class Multisim {
     private var process: Process?
     var isRunning: Bool { process?.isRunning ?? false }
 
-    func start(opening files: [URL], ended: @escaping @MainActor () -> Void) throws {
-        guard let wine = Self.wine else { throw CocoaError(.fileNoSuchFile) }
+    /// `ended` is told whether Multisim ended because of an error.
+    func start(opening files: [URL], ended: @escaping @MainActor (_ crashed: Bool) -> Void) throws {
+        let log = Self.openRunLog()
+        Self.note("Multisim starts", in: log)
+        process = try Self.run(files, log: log) { process in
+            // 9 and 15: Force Quit, or the Mac shuts down.
+            let killed = process.terminationReason == .uncaughtSignal && [9, 15].contains(process.terminationStatus)
+            let crashed = process.terminationStatus != 0 && !killed
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    Self.note("Multisim ended, \(process.terminationReason == .exit ? "exit code" : "signal") \(process.terminationStatus)", in: log)
+                    ended(crashed)
+                }
+            }
+        }
+        keepShort(log)
+    }
+
+    /// Opens more files. Multisim is already running, so this start only hands
+    /// them over.
+    func open(_ files: [URL]) {
+        _ = try? Self.run(files, log: Self.openRunLog())
+    }
+
+    private static func run(_ files: [URL], log: FileHandle, ended: (@Sendable (Process) -> Void)? = nil) throws -> Process {
+        guard let wine else { throw CocoaError(.fileNoSuchFile) }
         let process = Process()
         process.executableURL = wine
-        process.arguments = [Self.program.path] + files.map(Self.windowsPath)
-        process.currentDirectoryURL = Self.program.deletingLastPathComponent()
+        process.arguments = [program.path] + files.map(windowsPath)
+        process.currentDirectoryURL = program.deletingLastPathComponent()
         var environment = ProcessInfo.processInfo.environment
-        environment["HOME"] = Self.home.path
-        environment["WINEPREFIX"] = Self.prefix.path
-        environment["WINEDEBUG"] = "-all"
+        environment["HOME"] = home.path
+        environment["WINEPREFIX"] = prefix.path
+        environment["WINEDEBUG"] = "fixme-all" // errors only
         // Multisim calculates with x87 instructions. FEX rounds those to 64 bits
         // in 32-bit programs unless it is told not to.
         environment["FEX_X87REDUCEDPRECISION"] = "0"
         environment["LC_ALL"] = "en_US.UTF-8"
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.terminationHandler = { _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { ended() } }
-        }
+        process.standardOutput = log
+        process.standardError = log
+        process.terminationHandler = ended
         try process.run()
-        self.process = process
+        return process
     }
 
-    /// Opens more files. Multisim is already running, so this start only hands
-    /// them over.
-    func open(_ files: [URL]) {
-        try? Multisim().start(opening: files) {}
+    // MARK: The log
+
+    /// The same way setup.sh writes it.
+    static func time(_ date: Date) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return format.string(from: date)
+    }
+
+    /// Adds to the log of earlier runs, so that the run that went wrong is still
+    /// in it after Multisim was opened again.
+    private static func openRunLog() -> FileHandle {
+        try? FileManager.default.createDirectory(at: runLog.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let file = Darwin.open(runLog.path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0o600)
+        guard file >= 0 else { return .nullDevice }
+        let log = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        empty(log, over: 1_000_000)
+        return log
+    }
+
+    private static func note(_ text: String, in log: FileHandle) {
+        try? log.write(contentsOf: Data("\(time(Date()))  \(text)\n".utf8))
+    }
+
+    private static func empty(_ log: FileHandle, over limit: UInt64) {
+        guard let size = try? log.seekToEnd(), size > limit else { return }
+        try? log.truncate(atOffset: 0)
+        note("the log was too long and starts again here", in: log)
+    }
+
+    /// An error that repeats all the time must not fill the disk.
+    private func keepShort(_ log: FileHandle) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self, self.isRunning else { return }
+            Self.empty(log, over: 20_000_000)
+            self.keepShort(log)
+        }
     }
 
     func bringToFront() {
@@ -78,16 +138,12 @@ final class Multisim {
         NSRunningApplication(processIdentifier: process.processIdentifier)?.activate()
     }
 
-    /// Whether Multisim shows a window yet.
+    /// Whether Multisim shows a window yet. Wine makes a program a regular app
+    /// with its first one. Looking at the windows on the screen would miss it
+    /// while another app is in full screen.
     var hasWindow: Bool {
-        guard let process,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
-        else { return false }
-        return windows.contains { window in
-            guard (window[kCGWindowOwnerPID as String] as? pid_t) == process.processIdentifier,
-                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
-            return (bounds["Width"] ?? 0) > 200 && (bounds["Height"] ?? 0) > 100
-        }
+        guard let process else { return false }
+        return NSRunningApplication(processIdentifier: process.processIdentifier)?.activationPolicy == .regular
     }
 
     /// Wine shows the whole Mac as drive Z.

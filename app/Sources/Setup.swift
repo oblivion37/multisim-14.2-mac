@@ -25,6 +25,7 @@ final class Setup: ObservableObject {
     @Published var withCompilers = true
     @Published var compilersFailed = false
     @Published var appIsInTrash = false
+    private var startedOver = false
 
     private var process: Process?
     private var activity: NSObjectProtocol?
@@ -65,6 +66,7 @@ final class Setup: ObservableObject {
         outcome = nil
         isStopping = false
         compilersFailed = false
+        startedOver = false
         speed = nil
         averageSpeed = 0
         lineBuffer = Data()
@@ -130,7 +132,7 @@ final class Setup: ObservableObject {
             guard let next = Stage(rawValue: words[1]) else { return }
             stage = next
             fraction = nil
-            detail = next == .dotnet ? Texts.dotnetHint : ""
+            detail = next == .dotnet ? (startedOver ? Texts.startedOver : Texts.dotnetHint) : ""
         case "@@bytes" where words.count == 3:
             guard let done = Int64(words[1]), let total = Int64(words[2]), total > 0 else { return }
             fraction = min(1, Double(done) / Double(total))
@@ -140,6 +142,8 @@ final class Setup: ObservableObject {
             guard let done = Int(words[1]), let total = Int(words[2]), total > 0 else { return }
             fraction = min(1, Double(done) / Double(total))
             detail = Texts.packages(min(done + 1, total), total)
+        case "@@again":
+            startedOver = true
         case "@@no-compilers":
             compilersFailed = true
         case "@@fail" where words.count == 2:

@@ -22,9 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let multisim = Multisim()
     private var setup: Setup?
     private var window: NSWindow?
+    private var startingWindow: NSWindow?
     private var filesToOpen: [URL] = []
     private var didLaunch = false
     private var multisimAppeared = false
+    /// Checked as early as possible too, for people who let go of the key quickly.
+    private var optionWasDown = NSEvent.modifierFlags.contains(.option)
 
     // MARK: Starting
 
@@ -38,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             askToMove()
         } else if !Multisim.isInstalled {
             showSetup(page: .welcome)
-        } else if NSEvent.modifierFlags.contains(.option) {
+        } else if optionWasDown || NSEvent.modifierFlags.contains(.option) {
             showSetup(page: .manage)
         } else {
             startMultisim()
@@ -57,7 +60,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if multisim.isRunning { multisim.bringToFront() } else { window?.makeKeyAndOrderFront(nil) }
+        if multisim.isRunning, setup == nil, NSEvent.modifierFlags.contains(.option) {
+            showSetup(page: .manage)
+        } else if multisim.isRunning, setup == nil {
+            multisim.bringToFront()
+        } else {
+            NSApp.activate()
+            window?.makeKeyAndOrderFront(nil)
+        }
         return false
     }
 
@@ -84,47 +94,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: Multisim
 
     private func startMultisim() {
-        window?.close()
-        setup = nil
-        let starting = makeWindow(StartingView(), closable: false)
+        closeSetup()
+        if multisim.isRunning { return multisim.bringToFront() }
+        startingWindow = makeWindow(StartingView(), closable: false)
+        multisimAppeared = false
         do {
-            try multisim.start(opening: filesToOpen) { [weak self] in self?.multisimEnded() }
+            try multisim.start(opening: filesToOpen) { [weak self] crashed in self?.multisimEnded(crashed: crashed) }
         } catch {
-            starting.close()
+            closeStartingWindow()
             showSetup(page: .welcome)
             return
         }
         filesToOpen = []
-        waitForWindow(since: Date(), starting: starting)
+        waitForWindow(since: Date())
+    }
+
+    private func closeStartingWindow() {
+        startingWindow?.close()
+        startingWindow = nil
     }
 
     /// Keeps the "starting" window up until Multisim shows its own. Then Wine has
     /// Multisim's icon in the Dock, so this app gives up its own.
-    private func waitForWindow(since start: Date, starting: NSWindow) {
+    private func waitForWindow(since start: Date) {
         guard multisim.isRunning else { return }
         guard multisim.hasWindow || Date().timeIntervalSince(start) > 180 else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.waitForWindow(since: start, starting: starting)
+                self?.waitForWindow(since: start)
             }
             return
         }
-        starting.close()
+        closeStartingWindow()
         multisimAppeared = true
         NSApp.setActivationPolicy(.accessory)
-        multisim.bringToFront()
+        if setup == nil { multisim.bringToFront() }
     }
 
-    private func multisimEnded() {
-        if !multisimAppeared {
+    private func multisimEnded(crashed: Bool) {
+        closeStartingWindow()
+        if crashed || !multisimAppeared {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = Texts.closedTitle
-            alert.informativeText = Texts.closedText
-            alert.runModal()
+            alert.messageText = multisimAppeared ? Texts.crashedTitle : Texts.closedTitle
+            alert.informativeText = multisimAppeared ? Texts.crashedText : Texts.closedText
+            alert.addButton(withTitle: Texts.ok)
+            alert.addButton(withTitle: Texts.createReport)
+            if alert.runModal() == .alertSecondButtonReturn { Report.create() }
         }
-        NSApp.terminate(nil)
+        // The window from the Option key may be open.
+        if setup == nil { NSApp.terminate(nil) } else { NSApp.setActivationPolicy(.regular) }
     }
 
     // MARK: Setup
@@ -136,7 +156,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             setup: setup,
             openMultisim: { [weak self] in self?.startMultisim() },
             requestStop: { [weak self] in self?.confirmStop() },
+            requestCompilers: { [weak self] in self?.addCompilers() },
             requestUninstall: { [weak self] in self?.confirmUninstall() }), closable: true)
+    }
+
+    private func closeSetup() {
+        guard let closed = window else { return }
+        closed.close()
+        window = nil
+        setup = nil
+        // The click that led here comes from this window, so let it finish first.
+        DispatchQueue.main.async { withExtendedLifetime(closed) {} }
+    }
+
+    /// Both would stop Wine, and with it a Multisim that is still open.
+    private var mustCloseMultisim: Bool {
+        guard multisim.isRunning else { return false }
+        let alert = NSAlert()
+        alert.messageText = Texts.stillOpen
+        alert.informativeText = Texts.stillOpenText
+        alert.runModal()
+        return true
+    }
+
+    private func addCompilers() {
+        if !mustCloseMultisim { setup?.installCompilers() }
     }
 
     @discardableResult
@@ -153,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func confirmUninstall() {
+        if mustCloseMultisim { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = Texts.uninstallTitle
@@ -178,8 +223,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === window else { return true }
-        NSApp.terminate(nil)
+        quit()
         return false
+    }
+
+    /// While Multisim is open, this app stays in the background for it.
+    @objc private func quit() {
+        if multisim.isRunning { closeSetup() } else { NSApp.terminate(nil) }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -202,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let app = NSMenu()
         app.addItem(withTitle: Texts.about, action: #selector(showAbout), keyEquivalent: "").target = self
         app.addItem(.separator())
-        app.addItem(withTitle: Texts.quit, action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        app.addItem(withTitle: Texts.quit, action: #selector(quit), keyEquivalent: "q").target = self
         let edit = NSMenu(title: Texts.edit)
         edit.addItem(withTitle: Texts.copy, action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         let menu = NSMenu()

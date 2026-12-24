@@ -82,7 +82,7 @@ You can write programs in assembly or C. The compilers are already installed. To
 <tr>
 <td width="45%">
 
-1. Hold the Option key (⌥) and open Multisim 14.2 from Applications.
+1. Close Multisim, hold the Option key (⌥) and open Multisim 14.2 from Applications.
 2. Click Uninstall.
 
 This removes Multisim, everything it installed and the app itself. Only your circuits in Documents stay.
@@ -94,17 +94,12 @@ This removes Multisim, everything it installed and the app itself. Only your cir
 
 ## Report a problem
 
-[Open an issue](https://github.com/oblivion37/multisim-14.2-mac/issues/new) and add:
+1. Click Create Report in the error window. If you don't see that button, hold the Option key (⌥) and open Multisim 14.2 again. Multisim can stay open.
+2. [Open an issue](https://github.com/oblivion37/multisim-14.2-mac/issues/new/choose), say what you did and what went wrong, and drag the report into it.
 
-- your macOS version and chip, from Apple menu > About This Mac
-- what you did, and a screenshot of the error
-- the file `Multisim 14.2 for Mac.log`, if the installation failed
+This works for problems with the installation and for problems while you use Multisim.
 
-To get the log, click Show Log in the error window. Or press Cmd+Shift+G in Finder, paste `~/Library/Logs/` and drag the file into the issue. Do this before you uninstall, because Uninstall deletes the log.
-
-If Multisim closes by itself, there may be crash reports in `~/Library/Logs/DiagnosticReports/`. Look for new files with "wine" or "multisim" in the name, compress them to a ZIP in Finder and add it.
-
-Issues are public, and these files can contain your Mac user name. Check them before you send them.
+The report is one text file about Multisim and nothing else. It contains your macOS version, your Mac model, the installation log and the messages from Multisim, which can mention parts of your circuit. Your name, the name of your Mac and the names of your files are taken out. Issues are public, so read the report before you send it.
 
 ## How it works
 

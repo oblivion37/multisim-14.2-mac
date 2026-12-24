@@ -8,6 +8,7 @@ struct SetupView: View {
     @ObservedObject var setup: Setup
     let openMultisim: () -> Void
     let requestStop: () -> Void
+    let requestCompilers: () -> Void
     let requestUninstall: () -> Void
 
     var body: some View {
@@ -155,7 +156,7 @@ struct SetupView: View {
                 Spacer()
                 Button(Texts.cancel, action: requestStop).keyboardShortcut(.cancelAction)
             case .failed(let code):
-                Button(Texts.showLog) { NSWorkspace.shared.open(Multisim.log) }
+                Button(Texts.createReport) { Report.create() }
                 Spacer()
                 Button(Texts.quit) { NSApp.terminate(nil) }
                 if code == "compilers" {
@@ -171,9 +172,9 @@ struct SetupView: View {
             case .manage:
                 Button(Texts.uninstall, role: .destructive, action: requestUninstall)
                 if !Multisim.hasCompilers {
-                    Button(Texts.addCompilers) { setup.installCompilers() }
+                    Button(Texts.addCompilers, action: requestCompilers)
                 }
-                Button(Texts.showLog) { NSWorkspace.shared.open(Multisim.log) }
+                Button(Texts.createReport) { Report.create() }
                 Spacer()
                 Button(Texts.open, action: openMultisim).keyboardShortcut(.defaultAction)
             case .uninstalling:

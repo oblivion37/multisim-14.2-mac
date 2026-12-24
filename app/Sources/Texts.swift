@@ -51,7 +51,7 @@ enum Texts {
         "Package \(done) of \(total)"
     }
     static let dotnetHint = "This is the longest step, about 4 minutes."
-    static let showLog = "Show Log"
+    static let startedOver = "It got stuck, so the app started this part again. This takes about 4 minutes."
     static let stopTitle = "Stop the installation?"
     static let stopText = "What has been downloaded so far is kept, so you can continue later."
     static let stop = "Stop"
@@ -73,13 +73,29 @@ enum Texts {
         case "network":
             return "The download stopped. Check your internet connection and try again. It continues where it stopped."
         case "damaged":
-            return "A downloaded file is not the one that was expected, so it was not used. Try again. If it happens every time, please report it."
+            return "A downloaded file is not the one that was expected, so it was not used. Try again. If it happens every time, click Create Report and report it on GitHub."
         case "remove":
             return "Some files could not be deleted. Quit Multisim and try again."
         default:
-            return "Something went wrong in the step “\(code)”. Try again. If it happens every time, please report it and attach the log."
+            return "Something went wrong in the step “\(code)”. Try again. If it happens every time, click Create Report and report it on GitHub."
         }
     }
+
+    // Reporting a problem
+    static let createReport = "Create Report"
+    static let reportIntro = """
+    Multisim 14.2 for Mac, problem report
+
+    This file is only about Multisim. Your name, the name of your Mac and the names
+    of your files were taken out. It can mention parts of your circuits. Please read
+    it before you send it.
+    """
+    static let reportReady = "The report is ready"
+    static let reportReadyText = "Finder shows it now. It is only about Multisim and leaves out your name and your files. Issues on GitHub are public, so read it before you send it.\n\nTo report the problem, open a new issue and drag the file into it."
+    static let openGitHub = "Open GitHub"
+    static let done = "Done"
+    static let ok = "OK"
+    static let issues = URL(string: "https://github.com/oblivion37/multisim-14.2-mac/issues/new/choose")!
 
     // Ready
     static let ready = "Multisim 14.2 is ready"
@@ -97,6 +113,8 @@ enum Texts {
     static let starting = "Starting Multisim…"
     static let startingHint = "This takes about 20 seconds, the first time up to a minute."
     static let closedTitle = "Multisim closed right after starting"
+    static let crashedTitle = "Multisim closed because of an error"
+    static let crashedText = "What you did not save is lost. If it happens again, click Create Report and report it on GitHub."
     static let closedText = "Try to open it again. If that does not help, hold the Option key while you open this app to uninstall it, then install it again."
 
     // Outside the Applications folder
@@ -106,8 +124,10 @@ enum Texts {
 
     // Managing
     static let installed = "Multisim 14.2 is installed"
-    static let manageText = "You see this window because the Option key was held down.\n\nUninstall removes Multisim, everything it installed and this app. Your circuits in the Documents folder stay."
+    static let manageText = "You see this window because the Option key was held down.\n\nIf something goes wrong in Multisim, click Create Report. It makes one text file about Multisim that you can add to an issue on GitHub. Your name and your files are not in it.\n\nUninstall removes Multisim, everything it installed and this app. Your circuits in the Documents folder stay."
     static let addCompilers = "Add C Compilers"
+    static let stillOpen = "Close Multisim first"
+    static let stillOpenText = "Save your circuits, close Multisim and try again."
     static let uninstall = "Uninstall…"
     static let uninstallTitle = "Uninstall Multisim 14.2?"
     static let uninstallText = "Your circuits in the Documents folder stay. Anything you saved on drive C is deleted. This cannot be undone."

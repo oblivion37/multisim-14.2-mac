@@ -35,7 +35,12 @@ PREFIX="$HOME/.multisim142"
 WINE_HOME="$HOME/.multisim-wine"
 CACHE="$HOME/Library/Caches/multisim-14.2-mac"
 LOG="$HOME/Library/Logs/Multisim 14.2 for Mac.log"
+RUN_LOG="$HOME/Library/Logs/Multisim 14.2 while running.log" # these two are the app's
+REPORT="$HOME/Library/Logs/Multisim 14.2 report/Multisim 14.2 report.txt"
 APP_ID=io.github.multisim142mac
+
+HANG_MARK="$PREFIX/.setup-hung"
+HANG_LIMIT=90 # seconds
 
 WINE_VERSION=17.0
 WINE_TEAM=TQK8H7V7RP
@@ -65,6 +70,13 @@ stage() {
 fail() { # code, detail
   log "FAILED ($1): ${2:-}"
   stop_wine
+  if [[ -f "$HANG_MARK" && -f "$PREFIX/.setup-unfinished" && "${SETUP_TRY:-1}" -lt 3 ]]; then
+    # What was downloaded stays, the Windows environment is made anew.
+    export SETUP_TRY=$((${SETUP_TRY:-1} + 1))
+    log "starting over, attempt $SETUP_TRY"
+    echo "@@again"
+    exec /bin/bash "$HERE/setup.sh" install ${NO_COMPILERS:-}
+  fi
   echo "@@fail $1"
   exit 1
 }
@@ -89,6 +101,60 @@ on_stop() {
 run() {
   "$@" >>"$LOG" 2>&1 </dev/null &
   wait $!
+}
+
+# The same for Windows programs, which now and then hang: everything waits for
+# something that never comes. A program that works uses processor time, one that
+# hangs uses next to none.
+run_watched() {
+  local job watcher code
+  rm -f -- "$HANG_MARK"
+  "$@" >>"$LOG" 2>&1 </dev/null &
+  job=$!
+  watch_for_hang "$job" &
+  watcher=$!
+  wait "$job"
+  code=$?
+  kill_tree "$watcher"
+  [[ ! -f "$HANG_MARK" ]] || return 124
+  return "$code"
+}
+
+watch_for_hang() {
+  local count used last_count='' last_used=0 still=0
+  # Counts looks, not seconds: the Mac may have been asleep in between.
+  while ((still < HANG_LIMIT / 5)); do
+    sleep 5
+    read -r count used <<<"$(time_used "$1")"
+    # Even programs that hang wake up for a hundredth of a second now and then.
+    if [[ "$count" != "$last_count" ]] || ((used - last_used > 30)); then
+      last_count=$count last_used=$used still=0
+    else
+      still=$((still + 1))
+    fi
+    ((still != 12)) || log "no activity for a minute"
+  done
+  log "hangs: no activity for $HANG_LIMIT seconds"
+  touch "$HANG_MARK"
+  stop_wine
+}
+
+# How many processes a program consists of, and the hundredths of a second of
+# processor time they used so far. .NET's setup leaves its compiling to a service,
+# so that counts too.
+time_used() {
+  ps -axo pid=,ppid=,time=,command= | awk -v root="$1" '
+    { parent[$1] = $2; time[$1] = $3; if (index($0, "mscorsvw.exe")) mine[$1] = 1 }
+    END {
+      for (p in time) {
+        for (q = p; q != root && q in parent && parent[q] != q; q = parent[q]);
+        if (q != root && !(p in mine)) continue
+        n = split(time[p], t, ":")
+        for (sum = i = 0; i++ < n; ) sum = sum * 60 + t[i]
+        total += sum; count++
+      }
+      printf "%d %.0f\n", count, total * 100
+    }'
 }
 
 # The only place that deletes anything with something in it. It refuses whatever
@@ -135,9 +201,12 @@ use_wine() {
   WINE_BIN="$1/Contents/MacOS"
   WINE="$WINE_BIN/wine"
   export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0
+  # Wine's faster way for programs to wait for each other. .NET's setup hung in
+  # it once, and the installation takes just as long without.
+  export WINEMSYNC=0
 }
 
-wine() { run "$WINE" "$@"; }
+wine() { run_watched "$WINE" "$@"; }
 wine_path() { "$WINE" winepath -w "$1" 2>/dev/null </dev/null | tr -d '\r'; }
 
 # Waits until Windows has nothing left to do, but not forever: on a Mac that
@@ -291,8 +360,10 @@ drop_screenshots() {
 }
 
 make_prefix() {
-  HAD_SCREENSHOTS=no
-  [[ ! -e "$HOME/Pictures/Screenshots" ]] || HAD_SCREENSHOTS=yes
+  if [[ -z "${HAD_SCREENSHOTS:-}" ]]; then
+    export HAD_SCREENSHOTS=no # exported for when fail starts over
+    [[ ! -e "$HOME/Pictures/Screenshots" ]] || HAD_SCREENSHOTS=yes
+  fi
   if [[ -f "$PREFIX/.setup-unfinished" ]]; then
     stop_wine
     remove "$PREFIX"
@@ -306,6 +377,19 @@ make_prefix() {
   wait_wine
   [[ -f "$PREFIX/system.reg" ]] || fail wine "no Windows environment was created"
   drop_screenshots
+  note_crashes || fail wine "crash settings"
+}
+
+# When a program crashes, Wine shows a technical message and a console window.
+# Have it write down where the crash happened instead. The app tells the user and
+# puts this in its report.
+note_crashes() {
+  local key
+  for key in 'HKLM\Software' 'HKLM\Software\Wow6432Node'; do
+    wine reg add "$key\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug" /v Debugger /t REG_SZ /f \
+      /d 'C:\windows\system32\cmd.exe /c winedbg --auto %ld %ld >C:\windows\temp\crash.txt 2>&1' || return 1
+  done
+  wine reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f
 }
 
 # .NET 4.8 goes on top of 4.0. The Windows versions and settings are the ones
@@ -516,6 +600,7 @@ find_wine() {
 
 install() {
   local wine_app="$WINE_HOME/MetalSharp-Wine.app"
+  NO_COMPILERS="${1:-}"
   trap on_stop TERM INT HUP
   log "setup started"
   stage check
@@ -552,7 +637,7 @@ install() {
   stage database
   install_database
 
-  if [[ "${1:-}" != --no-compilers ]]; then
+  if [[ "$NO_COMPILERS" != --no-compilers ]]; then
     stage compilers
     install_compilers || echo "@@no-compilers"
   fi
@@ -593,7 +678,8 @@ uninstall() {
     remove "${cache}com.metalsharp.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
   # FEX leaves these behind. rmdir only takes them if they are empty.
   rmdir "$HOME/.config/fex-emu/AppConfig" "$HOME/.config/fex-emu" "$HOME/.config" 2>/dev/null
-  rm -f -- "${LOG:?}"
+  rm -f -- "${LOG:?}" "${RUN_LOG:?}" "${REPORT:?}"
+  rmdir "$(dirname "$REPORT")" 2>/dev/null
   echo "@@done"
 }
 
