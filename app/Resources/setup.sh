@@ -39,6 +39,7 @@ APP_ID=io.github.multisim142mac
 
 WINE_VERSION=17.0
 WINE_TEAM=TQK8H7V7RP
+WINE_NAMES=Contents/lib/wine/aarch64-unix/wine.app/Contents/Resources/en.lproj
 SUITE="Program Files (x86)/National Instruments/Circuit Design Suite 14.2"
 MULTISIM="$PREFIX/drive_c/$SUITE/multisim.exe"
 NEEDED_GB=16
@@ -116,8 +117,18 @@ remove() {
 wine_is_ok() { # app bundle: right version, untouched, signed by its developer
   [[ -x "$1/Contents/MacOS/wine" ]] || return 1
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist" 2>/dev/null)" == "$WINE_VERSION" ]] || return 1
+  remove "$1/$WINE_NAMES" # the one thing that is added to it, see name_wine
   run codesign --verify --deep --strict \
     -R="anchor apple generic and certificate leaf[subject.OU] = \"$WINE_TEAM\"" "$1"
+}
+
+# The Dock shows Multisim under the name of the app inside Wine that runs it,
+# "MetalSharp Wine". That name is signed, and macOS does not start the app if it
+# is changed. A translation of the name is not checked and does the same.
+name_wine() {
+  mkdir -p "$1/$WINE_NAMES" &&
+    printf '"%s" = "Multisim 14.2";\n' CFBundleName CFBundleDisplayName >"$1/$WINE_NAMES/InfoPlist.strings" ||
+    log "warning: the Dock will say MetalSharp Wine"
 }
 
 use_wine() {
@@ -512,6 +523,7 @@ install() {
 
   stage wine
   [[ "$HAVE_WINE" == yes ]] || unpack_wine
+  name_wine "$wine_app"
   use_wine "$wine_app"
   if [[ "$HAVE_MULTISIM" == yes ]]; then
     remove "$CACHE"

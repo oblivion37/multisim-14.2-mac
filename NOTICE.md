@@ -29,6 +29,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - no longer installs .NET 3.5, Microsoft Office assemblies, MDAC, WebView2, native GDI+ and MSXML, or separate Visual C++ packages
 - installs the Jet 4.0 files directly, because Jet's own setup fails on many large disks
 - creates stand-ins for the Segoe UI fonts
+- gives Multisim its own name in the Dock instead of Wine's
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
 - can uninstall everything it installed, and deletes nothing else
