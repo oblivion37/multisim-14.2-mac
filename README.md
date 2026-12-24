@@ -20,7 +20,7 @@ Apple silicon (M1 or later) · macOS 27 or later · [How to install](#install)
 
 ## Will it work on my Mac?
 
-| | |
+| | What you need |
 |---|---|
 | **Mac** | Apple silicon: M1, M2, M3, M4 or later. Macs with an Intel processor do not work. |
 | **macOS** | 27 or later |
@@ -137,7 +137,7 @@ This app installs the Education edition of 14.2 on Apple silicon, because that i
 <details>
 <summary><b>Something else is wrong</b></summary>
 
-[Open an issue](../../issues/new) and attach the log. You find it with **Show Log** in the setup window. It contains your user name in file paths, so remove that first if you do not want it to be public.
+[Open an issue](https://github.com/oblivion37/multisim-14.2-mac/issues/new) and attach the log. You find it with **Show Log** in the setup window. It contains your user name in file paths, so remove that first if you do not want it to be public.
 </details>
 
 ## How it works
@@ -146,7 +146,7 @@ Multisim is a Windows program. This app runs it with [MetalSharp Wine](https://g
 
 1. downloads Wine from GitHub, Multisim 14.2 from NI, .NET Framework 4 and 4.8 from Microsoft, and Microsoft's Jet 4.0 database engine from the Internet Archive (Microsoft no longer offers it), and checks each file;
 2. creates a separate Windows environment and installs .NET in it;
-3. installs Multisim with NI's own command-line tool, `nipkg`;
+3. installs Multisim with NI's own command-line tool, `nipkg`, and turns off NI's network services;
 4. sets up the database engine for Multisim's 53,000 components;
 5. creates stand-ins for the Segoe UI fonts, without which NI's licence window has no buttons;
 6. installs the HI-TECH C compilers that NI ships with Multisim.
