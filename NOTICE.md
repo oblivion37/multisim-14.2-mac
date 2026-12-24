@@ -23,7 +23,8 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - only supports Macs with Apple silicon and macOS 27 or later; the Linux and Intel Mac parts were removed
 - needs no Homebrew, Terminal, Python, git, Winetricks or cabextract to be installed first
 - downloads and sets up Wine itself
-- checks the size and SHA-256 checksum of every download, and Wine's code signature; interrupted downloads continue
+- downloads over several connections, replaces slow ones and continues interrupted downloads
+- checks the size and SHA-256 checksum of every download, and Wine's code signature
 - reads NI's disc without mounting it, because its files are marked as unreadable
 - installs Multisim with NI's `nipkg` instead of the graphical installer and the script that watched it
 - no longer installs .NET 3.5, Microsoft Office assemblies, MDAC, WebView2, native GDI+ and MSXML, or separate Visual C++ packages

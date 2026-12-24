@@ -53,8 +53,8 @@ NEEDED_GB=16
 DOWNLOADS=(
   "wine.zip|1626604585|58cf423adc02731d9ab285d2b47c30d16eb6826c834c2f0e4ba512dba08fe6a9|4|https://github.com/metalsharp/MetalSharp-Wine/releases/download/v17.0/MetalSharp-Wine-17.0-arm64.zip"
   "multisim.iso|927229952|f6d5ad8a6f3b9e7e7cca123996e6729702497be710949781f12296216515822a|8|https://download.ni.com/support/nipkg/products/ni-c/ni-cds-educational/14.2/offline/ni-cds-educational_14.2.0_offline.iso"
-  "dotnet40.exe|50449456|65e064258f2e418816b304f646ff9e87af101e4c9552ab064bb74d281c38659f|1|https://download.microsoft.com/download/9/5/A/95A9616B-7A37-4AF6-BC36-D6EA96C8DAAE/dotNetFx40_Full_x86_x64.exe"
-  "dotnet48.exe|72721568|95889d6de3f2070c07790ad6cf2000d33d9a1bdfc6a381725ab82ab1c314fd53|1|https://download.visualstudio.microsoft.com/download/pr/7afca223-55d2-470a-8edc-6a1739ae3252/abd170b4b0ec15ad0222a809b761a036/ndp48-x86-x64-allos-enu.exe"
+  "dotnet40.exe|50449456|65e064258f2e418816b304f646ff9e87af101e4c9552ab064bb74d281c38659f|4|https://download.microsoft.com/download/9/5/A/95A9616B-7A37-4AF6-BC36-D6EA96C8DAAE/dotNetFx40_Full_x86_x64.exe"
+  "dotnet48.exe|72721568|95889d6de3f2070c07790ad6cf2000d33d9a1bdfc6a381725ab82ab1c314fd53|8|https://download.visualstudio.microsoft.com/download/pr/7afca223-55d2-470a-8edc-6a1739ae3252/abd170b4b0ec15ad0222a809b761a036/ndp48-x86-x64-allos-enu.exe"
   "jet40.exe|3872168|b060246cd499085a31f15873689d5fa7df817e407c8261a5c71fa6b9f7042560|1|https://web.archive.org/web/20210225171713/http://download.microsoft.com/download/4/3/9/4393c9ac-e69e-458d-9f6d-2fe191c51469/Jet40SP8_9xNT.exe"
 )
 
@@ -207,14 +207,18 @@ use_wine() {
 wine() { run_watched "$WINE" "$@"; }
 wine_path() { "$WINE" winepath -w "$1" 2>/dev/null </dev/null | tr -d '\r'; }
 
-# Waits until Windows has nothing left to do, but not forever: on a Mac that
-# nobody is using, .NET compiles its whole library in the background.
+# Waits until Windows has nothing left to do. .NET's compile service never ends by
+# itself, so ten seconds in which it does nothing are enough. On a Mac that nobody
+# is using, it compiles the whole library, so there is a limit too.
 wait_wine() {
-  local limit=$((SECONDS + 90))
+  local limit=$((SECONDS + 90)) now last='' still=0
   "$WINE_BIN/wineserver" -w >>"$LOG" 2>&1 </dev/null &
   while kill -0 $! 2>/dev/null; do
-    ((SECONDS < limit)) || break
+    ((SECONDS < limit && still < 10)) || break
     sleep 1
+    now="$(time_used none)" # only that service
+    if [[ "$now" == "$last" && "$now" != "0 "* ]]; then still=$((still + 1)); else still=0; fi
+    last="$now"
   done
   stop_wine
 }
@@ -236,15 +240,26 @@ is_complete() { # file, size, SHA-256
 # One range of a file. Continues where it stopped, and gives up after about five
 # minutes without a single new byte. --max-filesize refuses a server that ignores
 # the range and sends the whole file.
+#
+# Some connections start fast and then crawl, while a new one is fast again. So a
+# connection below 300 KB/s is replaced after five seconds. If the new one is slow
+# as well, it may be the line or a slow server: each one gets twice as long as the
+# one before.
 fetch_part() { # address, file, first byte, last byte
-  local want=$(($4 - $3 + 1)) have last_byte=$SECONDS
+  local want=$(($4 - $3 + 1)) have got started seconds patience=5 last_byte=$SECONDS
   touch "$2" || return 1
   (($(size_of "$2") <= want)) || : >"$2"
   while have=$(size_of "$2"); ((have < want)); do
+    started=$SECONDS
     curl --silent --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 20 \
-      --speed-limit 500 --speed-time 40 --max-filesize "$((want - have))" --range "$(($3 + have))-$4" "$1" >>"$2" 2>>"$LOG"
-    if (($(size_of "$2") > have)); then
+      --speed-limit 300000 --speed-time "$patience" --max-filesize "$((want - have))" --range "$(($3 + have))-$4" "$1" >>"$2" 2>>"$LOG"
+    got=$(($(size_of "$2") - have))
+    seconds=$((SECONDS - started + 1))
+    ((have + got < want)) || break
+    if ((got / seconds > 300000)); then patience=5; elif ((patience < 120)); then patience=$((patience * 2)); fi
+    if ((got > 0)); then
       last_byte=$SECONDS
+      ((seconds > 2)) || sleep 1
     else
       ((SECONDS - last_byte < 300)) || return 1
       sleep 5
