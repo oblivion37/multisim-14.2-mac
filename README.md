@@ -56,13 +56,6 @@ Set the time step before you run a circuit with a microcontroller, otherwise the
 
 You can write programs in assembly or C. The compilers are already installed. To try an example, open File > Open samples > MCU > 805x samples > BlinkingLights.
 
-## Problems
-
-- If a window shows its buttons twice, use the lower ones. It's a drawing bug in Wine.
-- If Multisim can't open or save files, go to System Settings > Privacy & Security > Files and Folders, turn on the folders for Multisim 14.2 and restart it.
-- If the download stops, click Try Again. It continues where it stopped.
-- For anything else, [open an issue](https://github.com/oblivion37/multisim-14.2-mac/issues/new) and attach the log. The Show Log button is there when an installation fails, or when you hold the Option key while you open the app. The log contains your Mac user name.
-
 ## Uninstall
 
 Hold the Option key while you open Multisim 14.2 and click Uninstall. Then move the app to the Trash. Your files in Documents stay. Anything you saved on drive C is deleted.
