@@ -103,9 +103,9 @@ run() {
   wait $!
 }
 
-# The same for Windows programs, which now and then hang: everything waits for
-# something that never comes. A program that works uses processor time, one that
-# hangs uses next to none.
+# The same for Windows programs, which now and then hang. In .NET's setup it is the
+# removal of .NET 4.0: that has done its work, but never ends. A program that works
+# uses processor time, one that hangs uses next to none.
 run_watched() {
   local job watcher code
   rm -f -- "$HANG_MARK"
@@ -202,9 +202,6 @@ use_wine() {
   WINE_BIN="$1/Contents/MacOS"
   WINE="$WINE_BIN/wine"
   export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0
-  # Wine's faster way for programs to wait for each other. .NET's setup hung in
-  # it once, and the installation takes just as long without.
-  export WINEMSYNC=0
 }
 
 wine() { run_watched "$WINE" "$@"; }
