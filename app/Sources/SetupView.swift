@@ -147,6 +147,10 @@ struct SetupView: View {
         HStack {
             switch setup.page {
             case .welcome:
+                // Only after an attempt that was stopped or went wrong.
+                if FileManager.default.fileExists(atPath: Multisim.log.path) {
+                    Button(Texts.createReport) { Report.create() }
+                }
                 Spacer()
                 Button(Texts.quit) { NSApp.terminate(nil) }
                 Button(Texts.install) { setup.install() }

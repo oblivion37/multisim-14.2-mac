@@ -126,8 +126,9 @@ watch_for_hang() {
   while ((still < HANG_LIMIT / 5)); do
     sleep 5
     read -r count used <<<"$(time_used "$1")"
-    # Even programs that hang wake up for a hundredth of a second now and then.
-    if [[ "$count" != "$last_count" ]] || ((used - last_used > 30)); then
+    # Less than before: one program ended and another one started. Even programs
+    # that hang wake up for a hundredth of a second now and then.
+    if [[ "$count" != "$last_count" ]] || ((used < last_used || used > last_used + 30)); then
       last_count=$count last_used=$used still=0
     else
       still=$((still + 1))
