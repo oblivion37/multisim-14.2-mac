@@ -1,45 +1,63 @@
-<p align="center">
-  <img src="docs/icon.png" width="128" alt="">
-</p>
+<div align="center">
 
-<h1 align="center">Multisim 14.2 for Mac</h1>
+<img src="docs/icon.png" width="128" alt="">
 
-<p align="center">
-  Runs NI Multisim 14.2 on Macs with Apple silicon.<br>
-  14.2 is the last version with the 8051, 8052 and PIC microcontrollers. NI removed them in 14.3.
-</p>
+# Multisim 14.2 for Mac
 
-<p align="center">
-  <a href="https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg"><img src="docs/download.svg" width="300" alt="Download for Mac"></a><br>
-  Needs macOS 27 and an M1 or newer
-</p>
+NI Multisim 14.2 on Macs with Apple silicon.<br>
+The last version with the 8051, 8052 and PIC microcontrollers.
 
-<p align="center">
-  <img src="docs/8051.jpg" width="820" alt="An 8051 circuit running in Multisim 14.2 on a Mac">
-</p>
+<img src="https://img.shields.io/badge/macOS-27_or_newer-2F8F95?logo=apple&logoColor=white" alt="macOS 27 or newer"> <img src="https://img.shields.io/badge/chip-M1_or_newer-2F8F95" alt="M1 or newer"> <img src="https://img.shields.io/badge/licence-GPL_v3-2F8F95" alt="GPL v3">
 
-This is an unofficial project, not made or supported by NI. The app does not contain Multisim. It downloads the Education Edition from NI's website and installs it for you. You need your own licence from NI, or you can use their 7-day trial.
+<a href="https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg"><img src="docs/download.svg" width="300" alt="Download for Mac"></a>
+
+</div>
+
+<p align="center"><img src="docs/multisim.png" width="860" alt="An 8051 circuit running in Multisim 14.2 on a Mac"></p>
+
+> [!NOTE]
+> This is an unofficial project, not made or supported by NI. The app downloads Multisim (Education Edition) from NI's website and installs it. You need your own licence from NI, or you can use their 7-day trial.
 
 ## Requirements
 
-- Mac with Apple silicon (M1 or newer). Intel Macs don't work.
-- macOS 27 or newer
-- 16 GB of free space during the installation, about 9 GB after it
-- 2.7 GB download
+| Mac | macOS | Free space | Download |
+| :-: | :-: | :-: | :-: |
+| M1 or newer, Intel Macs don't work | 27 or newer | 16 GB to install, about 9 GB after | 2.7 GB |
 
 ## Install
 
-1. [Download the DMG](https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg), open it and drag Multisim 14.2 to Applications.
+<table>
+<tr>
+<td width="45%">
 
-   <img src="docs/dmg.jpg" width="480" alt="The DMG window">
+**1. Drag it to Applications**
 
-2. Open Multisim 14.2 from Applications. macOS blocks it the first time, because the app isn't signed with a paid Apple developer account. Click Done, then go to System Settings > Privacy & Security, scroll down, click Open Anyway and confirm. You only have to do this once.
+[Download the DMG](https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg), open it and drag Multisim 14.2 to Applications.
 
-   <img src="docs/open-anyway.jpg" width="480" alt="The Open Anyway button in System Settings">
+</td>
+<td><img src="docs/step-1.png" alt="The DMG window"></td>
+</tr>
+<tr>
+<td>
 
-3. Accept the licence terms and click Install. After the download it takes about 10 minutes.
+**2. Open it**
 
-4. Click Open Multisim.
+macOS blocks the app the first time, because it isn't signed with a paid Apple developer account. Click Done. Then go to System Settings > Privacy & Security, scroll down, click Open Anyway and confirm. You only have to do this once.
+
+</td>
+<td><img src="docs/step-2.png" alt="The Open Anyway button in System Settings"></td>
+</tr>
+<tr>
+<td>
+
+**3. Install Multisim**
+
+Accept the licence terms and click Install. After the download it takes about 10 minutes. Then click Open Multisim.
+
+</td>
+<td><img src="docs/step-3.png" alt="The setup window"></td>
+</tr>
+</table>
 
 When Multisim starts for the first time:
 
@@ -51,8 +69,10 @@ When Multisim starts for the first time:
 
 Set the time step before you run a circuit with a microcontroller, otherwise the simulation is very slow. Go to Simulate > Analyses and simulation > Interactive Simulation, tick both boxes and enter:
 
-- Maximum time step (TMAX): `0.001`
-- Initial time step (TSTEP): `1e-5`
+| Setting | Value |
+| --- | --- |
+| Maximum time step (TMAX) | `0.001` |
+| Initial time step (TSTEP) | `1e-5` |
 
 You can write programs in assembly or C. The compilers are already installed. To try an example, open File > Open samples > MCU > 805x samples > BlinkingLights.
 
