@@ -51,7 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         let files = urls.filter(\.isFileURL)
         if multisim.isRunning {
-            multisim.open(files)
+            let isWaiting = !filesToOpen.isEmpty
+            filesToOpen += files
+            if !isWaiting { handOverFiles() }
         } else {
             filesToOpen += files
             // Files that come with the launch arrive before it has finished.
@@ -114,6 +116,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         waitForWindow(since: Date())
     }
 
+    /// To the Multisim that is already running, as soon as it takes them.
+    private func handOverFiles() {
+        guard multisim.isRunning, !filesToOpen.isEmpty else { return }
+        guard multisim.takesFiles else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.handOverFiles() }
+            return
+        }
+        multisim.open(filesToOpen)
+        filesToOpen = []
+    }
+
     private func closeStartingWindow() {
         startingWindow?.close()
         startingWindow = nil
@@ -149,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if alert.runModal() == .alertSecondButtonReturn { Report.create() }
         }
         // Opening a circuit while the message was there started Multisim again.
-        if multisim.isRunning { return }
+        if multisim.isRunning || startingWindow != nil { return }
         // The window from the Option key may be open.
         if setup == nil { NSApp.terminate(nil) } else { NSApp.setActivationPolicy(.regular) }
     }
@@ -236,15 +249,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return false
     }
 
-    /// While Multisim is open, this app stays in the background for it. Quitting
-    /// while it is still starting stops it too.
+    /// While Multisim is open, this app stays in the background for it.
     @objc private func quit() {
         if multisim.isRunning, setup != nil { return closeSetup() }
-        if startingWindow != nil { multisim.stop() }
         NSApp.terminate(nil)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Quitting while Multisim is still starting stops it too.
+        if startingWindow != nil { multisim.stop() }
         guard let setup, setup.isWorking else { return .terminateNow }
         guard confirmStop() else { return .terminateCancel }
         // Let setup.sh stop its downloads and Wine first.

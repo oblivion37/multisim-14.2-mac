@@ -9,13 +9,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Policy;
 using System.Text;
 
 public sealed class MultisimFixes : AppDomainManager
 {
-    const int WH_CBT = 5, HCBT_CREATEWND = 3;
+    const int WH_CBT = 5, HCBT_CREATEWND = 3, HCBT_ACTIVATE = 5;
     const int GWL_WNDPROC = -4, GWL_ID = -12, GWL_STYLE = -16, WS_CHILD = 0x40000000;
     const uint WM_PAINT = 0x0F, WM_ERASEBKGND = 0x14, WM_NCDESTROY = 0x82, WM_NCCALCSIZE = 0x83;
     const uint WM_CTLCOLORDLG = 0x136, WM_PRINT = 0x317;
@@ -31,6 +32,7 @@ public sealed class MultisimFixes : AppDomainManager
 
     static readonly Dictionary<IntPtr, IntPtr> dialogs = new Dictionary<IntPtr, IntPtr>(); // window, its own procedure
     static IntPtr hook, menuShadows, menuAnimation;
+    static bool ready;
 
     public override void InitializeNewDomain(AppDomainSetup setup)
     {
@@ -70,11 +72,30 @@ public sealed class MultisimFixes : AppDomainManager
         if (code == HCBT_CREATEWND)
         {
             KeepMenusPlain();
-            StringBuilder name = new StringBuilder(16);
-            if (GetClassName(window, name, name.Capacity) > 0 && name.ToString() == "#32770") // a dialog
+            if (ClassOf(window) == "#32770") // a dialog
                 dialogs[window] = SetWindowLong(window, GWL_WNDPROC, Marshal.GetFunctionPointerForDelegate(dialogProc));
         }
+        else if (code == HCBT_ACTIVATE && !ready && ClassOf(window) == "Multisim14.2")
+        {
+            ready = true;
+            SayReady();
+        }
         return CallNextHookEx(hook, code, window, data);
+    }
+
+    static string ClassOf(IntPtr window)
+    {
+        StringBuilder name = new StringBuilder(16);
+        GetClassName(window, name, name.Capacity);
+        return name.ToString();
+    }
+
+    // Multisim only takes further circuits once its main window is there, which is
+    // after the licence window. The app waits for this file before it sends any.
+    static void SayReady()
+    {
+        try { File.WriteAllText(@"C:\windows\temp\multisim-ready", ""); }
+        catch (Exception error) { Console.Error.WriteLine("multisim-fixes: " + error); }
     }
 
     static IntPtr OnDialogMessage(IntPtr window, uint message, IntPtr w, IntPtr l)

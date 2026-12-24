@@ -610,14 +610,10 @@ picc-9_82-win.exe|PICC|9.82/bin/picc.exe"
 }
 
 # multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows. Without
-# it everything still works, only not as well. Its source stays next to it, which
-# also tells the app what is installed.
+# it everything still works, only not as well. Its source goes next to it last, and
+# tells the app which version is installed. If this fails, the next start tries again.
 install_fixes() {
   local folder="$PREFIX/drive_c/$SUITE" temp="$PREFIX/drive_c/windows/temp"
-  run cp "$HERE/multisim-fixes.cs" "$temp/MultisimFixes.cs"
-  wine 'C:\windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' /nologo /target:library /platform:x86 \
-    '/out:C:\windows\temp\MultisimFixes.dll' 'C:\windows\temp\MultisimFixes.cs' &&
-    run mv -f "$temp/MultisimFixes.dll" "$folder/" || log "warning: the window fixes were not installed"
   # Without this, only a black frame moves when a window inside Multisim is dragged.
   wine reg add 'HKCU\Control Panel\Desktop' /v DragFullWindows /t REG_SZ /d 1 /f
   # NI's licence check also looks for licence dongles, which cannot be used here.
@@ -625,7 +621,11 @@ install_fixes() {
   # and then a search through the whole local network. Do without that library.
   wine reg add 'HKCU\Software\Wine\AppDefaults\multisim.exe\DllOverrides' /v haspsrm_win32 /t REG_SZ /d '' /f ||
     log "warning: Multisim will start more slowly"
-  run mv -f "$temp/MultisimFixes.cs" "$folder/"
+  run cp "$HERE/multisim-fixes.cs" "$temp/MultisimFixes.cs" &&
+    wine 'C:\windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' /nologo /target:library /platform:x86 \
+      '/out:C:\windows\temp\MultisimFixes.dll' 'C:\windows\temp\MultisimFixes.cs' &&
+    run mv -f "$temp/MultisimFixes.dll" "$folder/" &&
+    run mv -f "$temp/MultisimFixes.cs" "$folder/" || log "warning: the window fixes were not installed"
 }
 
 # Only these, for an installation from an earlier version of the app.

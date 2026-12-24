@@ -57,7 +57,7 @@ final class Multisim {
     func prepare(then start: @escaping @MainActor () -> Void) {
         guard let source = Bundle.main.path(forResource: "multisim-fixes", ofType: "cs"),
               let script = Bundle.main.path(forResource: "setup", ofType: "sh"),
-              !FileManager.default.contentsEqual(atPath: source, andPath: Self.fixes.deletingPathExtension().path + ".cs")
+              !Self.hasFixes || !FileManager.default.contentsEqual(atPath: source, andPath: Self.fixes.deletingPathExtension().path + ".cs")
         else { return start() }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -75,6 +75,7 @@ final class Multisim {
     func start(opening files: [URL], ended: @escaping @MainActor (_ crashed: Bool) -> Void) throws {
         let log = Self.openRunLog()
         Self.note("Multisim starts", in: log)
+        try? FileManager.default.removeItem(at: Self.readyFile)
         process = try Self.run(files, log: log) { process in
             // 9 and 15: Force Quit, or the Mac shuts down.
             let killed = process.terminationReason == .uncaughtSignal && [9, 15].contains(process.terminationStatus)
@@ -93,6 +94,13 @@ final class Multisim {
         if preparation?.isRunning == true { preparation?.terminate() }
         process?.terminate()
     }
+
+    /// Written by the fixes when Multisim's main window appears.
+    private static let readyFile = prefix.appendingPathComponent("drive_c/windows/temp/multisim-ready")
+
+    /// Before that, another start would not hand its files over but open a second
+    /// Multisim.
+    var takesFiles: Bool { !Self.hasFixes || FileManager.default.fileExists(atPath: Self.readyFile.path) }
 
     /// Opens more files. Multisim is already running, so this start only hands
     /// them over.
