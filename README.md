@@ -92,6 +92,20 @@ This removes Multisim, everything it installed and the app itself. Only your cir
 </tr>
 </table>
 
+## Report a problem
+
+[Open an issue](https://github.com/oblivion37/multisim-14.2-mac/issues/new) and add:
+
+- your macOS version and chip, from Apple menu > About This Mac
+- what you did, and a screenshot of the error
+- the file `Multisim 14.2 for Mac.log`, if the installation failed
+
+To get the log, click Show Log in the error window. Or press Cmd+Shift+G in Finder, paste `~/Library/Logs/` and drag the file into the issue. Do this before you uninstall, because Uninstall deletes the log.
+
+If Multisim closes by itself, there may be crash reports in `~/Library/Logs/DiagnosticReports/`. Look for new files with "wine" or "multisim" in the name, compress them to a ZIP in Finder and add it.
+
+Issues are public, and these files can contain your Mac user name. Check them before you send them.
+
 ## How it works
 
 Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
