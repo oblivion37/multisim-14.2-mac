@@ -42,7 +42,7 @@ The last version with the 8051, 8052 and PIC microcontrollers.
 
 **2. Open it**
 
-macOS blocks the app the first time, because it isn't signed with a paid Apple developer account. Click Done. Then go to System Settings > Privacy & Security, scroll down, click Open Anyway and confirm. You only have to do this once.
+macOS blocks the app the first time, because it isn't signed with a paid Apple developer account. Click Done. Then go to System Settings > Privacy & Security, scroll down, click Open Anyway and confirm. macOS asks for this once for every new version.
 
 </td>
 <td><img src="docs/step-2.png" alt="The Open Anyway button in System Settings"></td>
@@ -76,6 +76,10 @@ Set the time step before you run a circuit with a microcontroller, otherwise the
 
 You can write programs in assembly or C. The compilers are already installed. To try an example, open File > Open samples > MCU > 805x samples > BlinkingLights.
 
+## Update
+
+Close Multisim, [download the new version](https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg), drag it to Applications and choose Replace. Your circuits, settings and licence stay.
+
 ## Uninstall
 
 <table>
@@ -101,9 +105,13 @@ This works for problems with the installation and for problems while you use Mul
 
 The report is one text file about Multisim and nothing else. It contains your macOS version, your Mac model, the installation log and the messages from Multisim, which can mention parts of your circuit. Your name, the name of your Mac and the names of your files are taken out. Issues are public, so read the report before you send it.
 
+## Security
+
+Multisim 14.2 has [security holes](https://www.ni.com/en/support/security/available-critical-and-security-updates-for-ni-software/improper-input-validation-causes-memory-corruption-vulnerabilities-in-circuit-design-suite.html) that NI only fixed in version 14.3.2. A manipulated symbol file (.sym) can run harmful code when you open it, so only open Multisim files from people you trust.
+
 ## How it works
 
-Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
+Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
 
 To build the app yourself, install Apple's Command Line Tools (`xcode-select --install`) and run:
 
