@@ -43,6 +43,7 @@ enum Report {
             ("Free space", "\(free / 1_000_000_000) GB"),
             ("Multisim", Multisim.isInstalled ? "installed" : "not installed"),
             ("C compilers", Multisim.hasCompilers ? "installed" : "not installed"),
+            ("Fixes", Multisim.hasFixes ? "installed" : "not installed"),
         ]
         return """
         \(Texts.reportIntro)

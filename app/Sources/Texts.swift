@@ -104,14 +104,13 @@ enum Texts {
         ("network", "If macOS asks about devices on your local network, you can click Don't Allow. Only a network licence needs it."),
         ("key", "In NI's licence window choose Activate if you have a licence, or Evaluate and then No for the 7-day evaluation."),
         ("cpu", "For 8051 and PIC circuits, set TMAX to 0.001 and TSTEP to 1e-5 in Simulate > Analyses and simulation > Interactive Simulation."),
-        ("rectangle.on.rectangle", "If a window shows its buttons twice, use the lower row."),
     ]
     static let compilersFailed = "The C compilers were not installed. Assembly works. To try again, hold the Option key while you open this app."
     static let open = "Open Multisim"
 
     // Starting
     static let starting = "Starting Multisim…"
-    static let startingHint = "This takes about 20 seconds, the first time up to a minute."
+    static let startingHint = "This takes 10 to 20 seconds, the first time up to a minute."
     static let closedTitle = "Multisim closed right after starting"
     static let crashedTitle = "Multisim closed because of an error"
     static let crashedText = "What you did not save is lost. If it happens again, click Create Report and report it on GitHub."

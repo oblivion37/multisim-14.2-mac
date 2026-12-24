@@ -37,7 +37,8 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$OUT/AppIcon.iconset
 
 echo "==> Putting the app together"
 cp app/Info.plist "$APP/Contents/Info.plist"
-cp app/Resources/setup.sh app/Resources/standin-font.pl app/Resources/hitech.cs "$APP/Contents/Resources/"
+cp app/Resources/setup.sh app/Resources/standin-font.pl app/Resources/hitech.cs app/Resources/multisim-fixes.cs \
+  "$APP/Contents/Resources/"
 cp LICENSE NOTICE.md "$APP/Contents/Resources/licenses/"
 chmod 755 "$APP/Contents/Resources/setup.sh"
 xattr -cr "$APP"

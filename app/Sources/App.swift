@@ -96,8 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func startMultisim() {
         closeSetup()
         if multisim.isRunning { return multisim.bringToFront() }
+        if startingWindow != nil { return }
         startingWindow = makeWindow(StartingView(), closable: false)
         multisimAppeared = false
+        multisim.prepare { [weak self] in self?.openMultisim() }
+    }
+
+    private func openMultisim() {
         do {
             try multisim.start(opening: filesToOpen) { [weak self] crashed in self?.multisimEnded(crashed: crashed) }
         } catch {

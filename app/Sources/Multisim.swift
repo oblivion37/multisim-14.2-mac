@@ -43,8 +43,33 @@ final class Multisim {
         }
     }
 
+    /// Corrects what Wine gets wrong about Multisim's windows. setup.sh makes it
+    /// from multisim-fixes.cs, and puts that next to it.
+    private static let fixes = program.deletingLastPathComponent().appendingPathComponent("MultisimFixes.dll")
+    static var hasFixes: Bool { FileManager.default.fileExists(atPath: fixes.path) }
+
     private var process: Process?
+    private var preparation: Process?
     var isRunning: Bool { process?.isRunning ?? false }
+
+    /// Adds the fixes first if an earlier version of this app installed Multisim.
+    /// It also works without them, so it starts in any case.
+    func prepare(then start: @escaping @MainActor () -> Void) {
+        guard let source = Bundle.main.path(forResource: "multisim-fixes", ofType: "cs"),
+              let script = Bundle.main.path(forResource: "setup", ofType: "sh"),
+              !FileManager.default.contentsEqual(atPath: source, andPath: Self.fixes.deletingPathExtension().path + ".cs")
+        else { return start() }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [script, "fixes"]
+        process.environment = ProcessInfo.processInfo.environment.merging(["HOME": Self.home.path]) { $1 }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in DispatchQueue.main.async { MainActor.assumeIsolated { start() } } }
+        preparation = process
+        do { try process.run() } catch { start() }
+    }
 
     /// `ended` is told whether Multisim ended because of an error.
     func start(opening files: [URL], ended: @escaping @MainActor (_ crashed: Bool) -> Void) throws {
@@ -64,7 +89,10 @@ final class Multisim {
         keepShort(log)
     }
 
-    func stop() { process?.terminate() }
+    func stop() {
+        if preparation?.isRunning == true { preparation?.terminate() }
+        process?.terminate()
+    }
 
     /// Opens more files. Multisim is already running, so this start only hands
     /// them over.
@@ -86,6 +114,10 @@ final class Multisim {
         // in 32-bit programs unless it is told not to.
         environment["FEX_X87REDUCEDPRECISION"] = "0"
         environment["LC_ALL"] = "en_US.UTF-8"
+        if hasFixes {
+            environment["APPDOMAIN_MANAGER_ASM"] = "MultisimFixes, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"
+            environment["APPDOMAIN_MANAGER_TYPE"] = "MultisimFixes"
+        }
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = log

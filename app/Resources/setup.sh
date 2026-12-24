@@ -16,7 +16,7 @@
 # Foundation, either version 3 of the License, or (at your option) any later
 # version. It comes with ABSOLUTELY NO WARRANTY. See the LICENSE file.
 #
-# usage: setup.sh install [--no-compilers] | compilers | uninstall | status
+# usage: setup.sh install [--no-compilers] | compilers | fixes | uninstall | status
 #
 # Lines that start with @@ are for the app:
 #   @@stage NAME   @@bytes DONE TOTAL   @@count DONE TOTAL   @@no-compilers   @@fail CODE   @@done
@@ -609,6 +609,33 @@ picc-9_82-win.exe|PICC|9.82/bin/picc.exe"
   ((missing == 0))
 }
 
+# multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows. Without
+# it everything still works, only not as well. Its source stays next to it, which
+# also tells the app what is installed.
+install_fixes() {
+  local folder="$PREFIX/drive_c/$SUITE" temp="$PREFIX/drive_c/windows/temp"
+  run cp "$HERE/multisim-fixes.cs" "$temp/MultisimFixes.cs"
+  wine 'C:\windows\Microsoft.NET\Framework\v4.0.30319\csc.exe' /nologo /target:library /platform:x86 \
+    '/out:C:\windows\temp\MultisimFixes.dll' 'C:\windows\temp\MultisimFixes.cs' &&
+    run mv -f "$temp/MultisimFixes.dll" "$folder/" || log "warning: the window fixes were not installed"
+  # Without this, only a black frame moves when a window inside Multisim is dragged.
+  wine reg add 'HKCU\Control Panel\Desktop' /v DragFullWindows /t REG_SZ /d 1 /f
+  # NI's licence check also looks for licence dongles, which cannot be used here.
+  # Under Wine that means waiting five seconds for a Linux service at every start,
+  # and then a search through the whole local network. Do without that library.
+  wine reg add 'HKCU\Software\Wine\AppDefaults\multisim.exe\DllOverrides' /v haspsrm_win32 /t REG_SZ /d '' /f ||
+    log "warning: Multisim will start more slowly"
+  run mv -f "$temp/MultisimFixes.cs" "$folder/"
+}
+
+# Only these, for an installation from an earlier version of the app.
+fixes() {
+  trap on_stop TERM INT HUP
+  find_wine && [[ -f "$MULTISIM" ]] || exit 1
+  log "installing the window fixes"
+  install_fixes
+}
+
 # Only the compilers, for an installation that does not have them.
 compilers() {
   trap on_stop TERM INT HUP
@@ -677,6 +704,7 @@ install() {
   fi
 
   stage finish
+  install_fixes
   stop_wine
   drop_screenshots
   echo "$WINE_VERSION" >"$PREFIX/.setup-complete"
@@ -722,10 +750,11 @@ main() {
   case "${1:-}" in
   install) install "${2:-}" ;;
   compilers) compilers ;;
+  fixes) fixes ;;
   uninstall) uninstall ;;
   status) [[ -f "$MULTISIM" && ! -f "$PREFIX/.setup-unfinished" ]] && echo installed || echo "not installed" ;;
   *)
-    echo "usage: setup.sh install [--no-compilers] | compilers | uninstall | status" >&2
+    echo "usage: setup.sh install [--no-compilers] | compilers | fixes | uninstall | status" >&2
     exit 2
     ;;
   esac
