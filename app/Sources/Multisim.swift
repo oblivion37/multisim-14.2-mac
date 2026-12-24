@@ -64,6 +64,8 @@ final class Multisim {
         keepShort(log)
     }
 
+    func stop() { process?.terminate() }
+
     /// Opens more files. Multisim is already running, so this start only hands
     /// them over.
     func open(_ files: [URL]) {

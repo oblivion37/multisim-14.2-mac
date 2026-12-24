@@ -143,6 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             alert.addButton(withTitle: Texts.createReport)
             if alert.runModal() == .alertSecondButtonReturn { Report.create() }
         }
+        // Opening a circuit while the message was there started Multisim again.
+        if multisim.isRunning { return }
         // The window from the Option key may be open.
         if setup == nil { NSApp.terminate(nil) } else { NSApp.setActivationPolicy(.regular) }
     }
@@ -186,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @discardableResult
     private func confirmStop() -> Bool {
         guard let setup, setup.isWorking else { return true }
+        // Uninstalling takes seconds, and half of it is no use to anyone.
+        if setup.page == .uninstalling { return false }
         let alert = NSAlert()
         alert.messageText = Texts.stopTitle
         alert.informativeText = Texts.stopText
@@ -227,9 +231,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return false
     }
 
-    /// While Multisim is open, this app stays in the background for it.
+    /// While Multisim is open, this app stays in the background for it. Quitting
+    /// while it is still starting stops it too.
     @objc private func quit() {
-        if multisim.isRunning { closeSetup() } else { NSApp.terminate(nil) }
+        if multisim.isRunning, setup != nil { return closeSetup() }
+        if startingWindow != nil { multisim.stop() }
+        NSApp.terminate(nil)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

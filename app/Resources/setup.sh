@@ -256,7 +256,7 @@ is_complete() { # file, size, SHA-256
 
 # One range of a file. Continues where it stopped, and gives up after about five
 # minutes without a single new byte. --max-filesize refuses a server that ignores
-# the range and sends the whole file.
+# the range and sends the whole file, --disable leaves out a personal .curlrc.
 #
 # Some connections start fast and then crawl, while a new one is fast again. So a
 # connection below 300 KB/s is replaced after five seconds. If the new one is slow
@@ -268,7 +268,7 @@ fetch_part() { # address, file, first byte, last byte
   (($(size_of "$2") <= want)) || : >"$2"
   while have=$(size_of "$2"); ((have < want)); do
     started=$SECONDS
-    curl --silent --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 20 \
+    curl --disable --silent --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 20 \
       --speed-limit 300000 --speed-time "$patience" --max-filesize "$((want - have))" --range "$(($3 + have))-$4" "$1" >>"$2" 2>>"$LOG"
     got=$(($(size_of "$2") - have))
     seconds=$((SECONDS - started + 1))
@@ -299,13 +299,13 @@ fetch() { # name, size, SHA-256, connections, address
   for job in "${jobs[@]}"; do wait "$job" || ok=1; done
   ((ok == 0)) || return 1
   for ((i = 0; i < parts; i++)); do cat "$file.parts/$i" || return 1; done >"$file.joined"
-  remove "$file.parts"
   if ! is_complete "$file.joined" "$size" "$sum"; then
     log "wrong checksum: $1"
-    remove "$file.joined"
+    remove "$file.joined" "$file.parts"
     return 2
   fi
-  mv "$file.joined" "$file"
+  # The parts go last, so that stopping before this loses nothing.
+  mv "$file.joined" "$file" && remove "$file.parts"
 }
 
 downloaded_bytes() {
@@ -368,8 +368,11 @@ check_mac() {
   [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]] || fail macos "macOS $(sw_vers -productVersion)"
   mkdir -p "$CACHE" "$WINE_HOME" || fail disk "cannot create folders"
   free=$(($(df -k "$HOME" | awk 'NR==2 {print $4}') / 1048576))
-  # What an interrupted attempt already downloaded does not have to fit again.
-  free=$((free + $(du -sk "$CACHE" | cut -f1) / 1048576))
+  # What an earlier attempt left behind does not have to fit again. An unfinished
+  # Windows environment is deleted, the rest is used.
+  local used=("$CACHE" "$WINE_HOME")
+  [[ ! -f "$PREFIX/.setup-unfinished" ]] || used+=("$PREFIX")
+  free=$((free + $(du -sk "${used[@]}" 2>/dev/null | awk '{sum += $1} END {printf "%d", sum / 1048576}')))
   log "macOS $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string), $free GB free"
   ((free >= NEEDED_GB)) || fail space "$free GB free, $NEEDED_GB GB needed"
 }
@@ -632,6 +635,7 @@ install() {
   local wine_app="$WINE_HOME/MetalSharp-Wine.app"
   NO_COMPILERS="${1:-}"
   trap on_stop TERM INT HUP
+  rm -f -- "$HANG_MARK"
   log "setup started"
   stage check
   check_mac

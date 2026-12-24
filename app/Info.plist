@@ -44,6 +44,8 @@
 	<string>Multisim opens and saves circuits here.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Multisim looks for licence servers and printers. It only needs this if you use a network licence.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Only Multisim's Microphone instrument needs this.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Multisim opens and saves circuits here.</string>
 	<key>CFBundleDocumentTypes</key>

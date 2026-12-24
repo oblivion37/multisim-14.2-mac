@@ -85,15 +85,18 @@ enum Report {
 
     // MARK: Taking names out
 
-    /// Takes out the names of the user and the Mac, and of files in personal
-    /// folders. Wine writes paths in both the Mac and the Windows way, sometimes
-    /// with every backslash doubled.
+    /// Takes out the names of the user and the Mac, and of files outside the
+    /// folders that Multisim, Wine and the setup use themselves. Wine writes paths
+    /// in both the Mac and the Windows way, sometimes with every backslash doubled.
+    /// A path without quotes may contain spaces, so the rest of its line goes too.
     static func withoutNames(_ text: String) -> String {
-        let folders = "Documents|Desktop|Downloads|Movies|Music|Pictures|Videos|Public|Mobile Documents|CloudStorage|Volumes"
+        let personal = "Documents|Desktop|Downloads|Movies|Music|Pictures|Videos|Mobile Documents|CloudStorage|Volumes"
+        let known = "Library|AppData|Temp|\\.multisim142|\\.multisim-wine|\\.config"
         var text = text.replacingOccurrences(of: "\r\n", with: "\n")
         for (pattern, replacement) in [
-            ("([\\\\/](?:\(folders))[\\\\/]+)[^\"'\\r\\n]+", "$1(file)"),
-            ("[^\\\\/\"'\\s]+(\\.(?:(?:ms|mp)[0-9]{1,2}|ewb))\\b", "(file)$1"),
+            ("(?<!/System)([\\\\/](?:\(personal))[\\\\/]+)[^\"\\r\\n]+", "$1(file)"),
+            ("([\\\\/]Users[\\\\/]++[^\\\\/\"\\r\\n]++[\\\\/]++)(?!(?:\(known)|\(personal))[\\\\/])[^\"\\r\\n]+", "$1(file)"),
+            ("[^\\\\/\"\\r\\n]+(\\.(?:(?:ms|mp)[0-9]{1,2}|ewb))\\b", "(file)$1"),
             ("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+", "(mail address)"),
             ("/var/folders/[^/\\s]+/[^/\\s]+", "/var/folders/(user)"),
         ] {
