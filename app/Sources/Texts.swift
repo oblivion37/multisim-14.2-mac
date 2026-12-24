@@ -106,15 +106,16 @@ enum Texts {
 
     // Managing
     static let installed = "Multisim 14.2 is installed"
-    static let manageText = "You see this window because the Option key was held down."
+    static let manageText = "You see this window because the Option key was held down.\n\nUninstall removes Multisim, everything it installed and this app. Your circuits in the Documents folder stay."
     static let addCompilers = "Add C Compilers"
     static let uninstall = "Uninstall…"
     static let uninstallTitle = "Uninstall Multisim 14.2?"
-    static let uninstallText = "Multisim and its Windows environment will be deleted. This cannot be undone. Circuits in your Documents folder are kept, but anything saved on drive C is deleted too."
+    static let uninstallText = "Your circuits in the Documents folder stay. Anything you saved on drive C is deleted. This cannot be undone."
     static let uninstallButton = "Uninstall"
     static let uninstalling = "Uninstalling…"
     static let removed = "Multisim 14.2 was uninstalled"
-    static let removedText = "To finish, move this app to the Trash."
+    static let removedText = "Everything it installed was deleted, and the app is in the Trash. Your circuits in the Documents folder are still there."
+    static let removedByHandText = "Everything it installed was deleted. To finish, move this app to the Trash. Your circuits in the Documents folder are still there."
 
     // Menu
     static let about = "About Multisim 14.2 for Mac"

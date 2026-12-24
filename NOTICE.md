@@ -31,7 +31,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - creates stand-ins for the Segoe UI fonts
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
-- can uninstall, and only ever deletes its own folders
+- can uninstall everything it installed, and deletes nothing else
 - reports its progress to the app
 
 Removed from the original: the scripts for Multisim 14.0, including a download of a

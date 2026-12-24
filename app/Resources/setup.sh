@@ -35,6 +35,7 @@ PREFIX="$HOME/.multisim142"
 WINE_HOME="$HOME/.multisim-wine"
 CACHE="$HOME/Library/Caches/multisim-14.2-mac"
 LOG="$HOME/Library/Logs/Multisim 14.2 for Mac.log"
+APP_ID=io.github.multisim142mac
 
 WINE_VERSION=17.0
 WINE_TEAM=TQK8H7V7RP
@@ -89,8 +90,9 @@ run() {
   wait $!
 }
 
-# The only place that deletes anything. It refuses whatever is not one of this
-# setup's own three folders or something inside them.
+# The only place that deletes anything with something in it. It refuses whatever
+# is not one of this setup's own three folders, something inside them, or one of
+# the traces that the app and Wine leave in the Library and in macOS's cache.
 remove() {
   local target
   for target in "$@"; do
@@ -98,7 +100,10 @@ remove() {
     */../* | */..) log "refused to delete $target" ;;
     "${HOME:?}/.multisim142" | "${HOME:?}/.multisim142/"?* | \
       "${HOME:?}/.multisim-wine" | "${HOME:?}/.multisim-wine/"?* | \
-      "${HOME:?}/Library/Caches/multisim-14.2-mac" | "${HOME:?}/Library/Caches/multisim-14.2-mac/"?*)
+      "${HOME:?}/Library/Caches/multisim-14.2-mac" | "${HOME:?}/Library/Caches/multisim-14.2-mac/"?* | \
+      "${HOME:?}/Library/"*"/$APP_ID" | "${HOME:?}/Library/"*"/$APP_ID".* | \
+      "${HOME:?}/Library/Logs/WineMetalGL" | \
+      /var/folders/*"/C/$APP_ID" | /var/folders/*/C/com.metalsharp.wine | /var/folders/*/C/mullion)
       rm -rf -- "${target:?}" 2>>"$LOG"
       ;;
     *) log "refused to delete $target" ;;
@@ -540,16 +545,33 @@ install() {
   echo "@@done"
 }
 
-# The circuits in the Documents folder are not touched.
+# Everything goes, except the circuits in the Documents folder. The app moves
+# itself to the Trash afterwards.
 uninstall() {
+  local cache was_used=no
+  ls -d "$PREFIX"/drive_c/users/*/AppData/Roaming/"National Instruments/Circuit Design Suite 14.2" >/dev/null 2>&1 && was_used=yes
   find_wine && stop_wine
   remove "$PREFIX" "$WINE_HOME" "$CACHE"
-  # FEX leaves these behind. rmdir only takes them if they are empty.
-  rmdir "$HOME/.config/fex-emu/AppConfig" "$HOME/.config/fex-emu" "$HOME/.config" 2>/dev/null
   if [[ -e "$PREFIX" || -e "$WINE_HOME" ]]; then
     echo "@@fail remove"
     exit 1
   fi
+  # Multisim makes these two in Documents by itself. Only empty folders go, so
+  # circuits stay. Without a first start there are none, and macOS would ask for
+  # access to Documents for nothing.
+  if [[ $was_used == yes ]]; then
+    find "$HOME/Documents/LabVIEW Data" "$HOME/Documents/National Instruments" -name .DS_Store -delete 2>/dev/null
+    find "$HOME/Documents/LabVIEW Data" "$HOME/Documents/National Instruments" -mindepth 1 -type d -empty -delete 2>/dev/null
+    rmdir "$HOME/Documents/LabVIEW Data" "$HOME/Documents/National Instruments" 2>/dev/null
+  fi
+  cache="$(getconf DARWIN_USER_CACHE_DIR)"
+  remove "$cache$APP_ID" "$HOME/Library/Caches/$APP_ID" "$HOME/Library/HTTPStorages/$APP_ID" \
+    "$HOME/Library/Preferences/$APP_ID.plist" "$HOME/Library/Saved Application State/$APP_ID.savedState"
+  # Wine's own, unless it is also installed as an app and used for something else.
+  [[ -d /Applications/MetalSharp-Wine.app ]] ||
+    remove "${cache}com.metalsharp.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
+  # FEX leaves these behind. rmdir only takes them if they are empty.
+  rmdir "$HOME/.config/fex-emu/AppConfig" "$HOME/.config/fex-emu" "$HOME/.config" 2>/dev/null
   rm -f -- "${LOG:?}"
   echo "@@done"
 }

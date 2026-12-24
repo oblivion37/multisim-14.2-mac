@@ -52,7 +52,7 @@ struct SetupView: View {
                 Text(Texts.uninstalling).font(.title2.bold())
                 ProgressView().progressViewStyle(.linear)
             }
-        case .removed: message("checkmark.circle.fill", .green, Texts.removed, Texts.removedText)
+        case .removed: message("checkmark.circle.fill", .green, Texts.removed, setup.appIsInTrash ? Texts.removedText : Texts.removedByHandText)
         }
     }
 

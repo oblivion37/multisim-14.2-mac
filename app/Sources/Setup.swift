@@ -24,6 +24,7 @@ final class Setup: ObservableObject {
     @Published var accepted = false
     @Published var withCompilers = true
     @Published var compilersFailed = false
+    @Published var appIsInTrash = false
 
     private var process: Process?
     private var activity: NSObjectProtocol?
@@ -102,6 +103,8 @@ final class Setup: ObservableObject {
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
         if let outcome {
+            // The last thing to go is this app.
+            if outcome == .removed { appIsInTrash = (try? FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)) != nil }
             page = outcome
         } else if isStopping {
             page = Multisim.isInstalled ? .manage : .welcome

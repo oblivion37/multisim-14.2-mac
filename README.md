@@ -20,9 +20,9 @@ The last version with the 8051, 8052 and PIC microcontrollers.
 
 ## Requirements
 
-| Mac | macOS | Free space | Download |
-| :-: | :-: | :-: | :-: |
-| M1 or newer, Intel Macs don't work | 27 or newer | 16 GB to install, about 9 GB after | 2.7 GB |
+| Mac | macOS | Free space |
+| :-: | :-: | :-: |
+| M1 or newer, Intel Macs don't work | 27 or newer | 16 GB |
 
 ## Install
 
@@ -52,7 +52,7 @@ macOS blocks the app the first time, because it isn't signed with a paid Apple d
 
 **3. Install Multisim**
 
-Accept the licence terms and click Install. After the download it takes about 10 minutes. Then click Open Multisim.
+Accept the licence terms and click Install. The app downloads Multisim and sets it up. This takes about 10 minutes plus the download. Then click Open Multisim.
 
 </td>
 <td><img src="docs/step-3.png" alt="The setup window"></td>
@@ -78,7 +78,19 @@ You can write programs in assembly or C. The compilers are already installed. To
 
 ## Uninstall
 
-Hold the Option key while you open Multisim 14.2 and click Uninstall. Then move the app to the Trash. Your files in Documents stay. Anything you saved on drive C is deleted.
+<table>
+<tr>
+<td width="45%">
+
+1. Hold the Option key (⌥) and open Multisim 14.2 from Applications.
+2. Click Uninstall.
+
+This removes Multisim, everything it installed and the app itself. Only your circuits in Documents stay.
+
+</td>
+<td><img src="docs/uninstall.png" alt="The window with the Uninstall button"></td>
+</tr>
+</table>
 
 ## How it works
 
