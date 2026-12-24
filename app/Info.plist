@@ -35,7 +35,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>GNU GPL v3 or later. Not affiliated with NI.</string>
+	<string>Copyright © 2026 Giovanni De Rosa, Lorenzo Pappalardo, Joseph Moreno and the Multisim 14.2 for Mac contributors</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Multisim opens and saves circuits here.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

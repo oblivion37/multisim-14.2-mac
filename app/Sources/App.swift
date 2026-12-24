@@ -214,15 +214,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return menu
     }
 
+    /// The GPL asks for a copyright notice, "no warranty" and the way to the
+    /// licence here. The copyright line comes from Info.plist.
     @objc private func showAbout() {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: Texts.credits, attributes: [
-                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
-                .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: style,
-            ]),
-        ])
+        let credits = NSMutableAttributedString(string: Texts.credits)
+        credits.append(NSAttributedString(string: Texts.readLicence, attributes: [
+            .link: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!,
+        ]))
+        credits.addAttributes([
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: style,
+        ], range: NSRange(location: 0, length: credits.length))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 }

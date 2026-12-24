@@ -80,4 +80,4 @@ It also uses [Wine](https://www.winehq.org), [FEX](https://github.com/FEX-Emu/FE
 
 ## Licence
 
-[GPL v3](LICENSE) or later, without any warranty. The programs that the app downloads have their own licences. Multisim is a trademark of National Instruments.
+[GPL v3](LICENSE) or later, without any warranty. The programs that the app downloads have their own licences. Multisim is a trademark of National Instruments. This project is not affiliated with, endorsed by, or sponsored by National Instruments.

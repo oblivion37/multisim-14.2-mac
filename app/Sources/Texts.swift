@@ -118,7 +118,8 @@ enum Texts {
 
     // Menu
     static let about = "About Multisim 14.2 for Mac"
-    static let credits = "Unofficial. Not made or endorsed by NI.\nBased on NI-Multisim-14-for-Linux-and-MacOS by Giovanni De Rosa, Lorenzo Pappalardo and Joseph Moreno.\nFree software under the GNU GPL v3, without any warranty."
+    static let credits = "Unofficial. Not made or endorsed by NI.\nBased on NI-Multisim-14-for-Linux-and-MacOS.\n\nThis is free software. You may share and change it under the GNU GPL v3 or later. There is no warranty.\n"
+    static let readLicence = "Read the licence"
     static let edit = "Edit"
     static let copy = "Copy"
 }
