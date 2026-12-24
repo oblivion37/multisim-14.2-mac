@@ -103,9 +103,8 @@ run() {
   wait $!
 }
 
-# The same for Windows programs, which now and then hang. In .NET's setup it is the
-# removal of .NET 4.0: that has done its work, but never ends. A program that works
-# uses processor time, one that hangs uses next to none.
+# The same for Windows programs, which now and then hang. A program that works uses
+# processor time, one that hangs uses next to none.
 run_watched() {
   local job watcher code
   rm -f -- "$HANG_MARK"
@@ -121,11 +120,19 @@ run_watched() {
 }
 
 watch_for_hang() {
-  local count used last_count='' last_used=0 still=0
+  local count used removal last_count='' last_used=0 last_removal='' still=0 same=0
   # Counts looks, not seconds: the Mac may have been asleep in between.
   while ((still < HANG_LIMIT / 5)); do
     sleep 5
-    read -r count used <<<"$(time_used "$1")"
+    read -r count used removal <<<"$(time_used "$1")"
+    # .NET 4.8's setup removes .NET 4.0 with a program that often does its work and
+    # then never ends. The setup only waits for that, so ending it is enough.
+    if [[ "$removal" != - && "$removal" == "$last_removal" ]]; then same=$((same + 1)); else same=0; fi
+    last_removal=$removal
+    if ((same == 3)); then
+      log "ended program ${removal%:*}, which was done removing .NET 4.0"
+      kill -9 "${removal%:*}" 2>/dev/null
+    fi
     # Less than before: one program ended and another one started. Even programs
     # that hang wake up for a hundredth of a second now and then.
     if [[ "$count" != "$last_count" ]] || ((used < last_used || used > last_used + 30)); then
@@ -142,19 +149,29 @@ watch_for_hang() {
 
 # How many processes a program consists of, and the hundredths of a second of
 # processor time they used so far. .NET's setup leaves its compiling to a service,
-# so that counts too.
+# so that counts too. Then the process that removes an old .NET, once it has no
+# helpers left, with its own time, or "-".
 time_used() {
   ps -axo pid=,ppid=,time=,command= | awk -v root="$1" '
-    { parent[$1] = $2; time[$1] = $3; if (index($0, "mscorsvw.exe")) mine[$1] = 1 }
+    function hundredths(time,   t, n, i, sum) {
+      n = split(time, t, ":")
+      for (i = 1; i <= n; i++) sum = sum * 60 + t[i]
+      return sprintf("%.0f", sum * 100)
+    }
+    {
+      parent[$1] = $2; time[$1] = $3; helpers[$2]++
+      if (index($0, "mscorsvw.exe")) service[$1] = 1
+      if (index($0, "msiexec") && index($0, "REMOVE=ALL")) removes[$1] = 1
+    }
     END {
+      removal = "-"
       for (p in time) {
         for (q = p; q != root && q in parent && parent[q] != q; q = parent[q]);
-        if (q != root && !(p in mine)) continue
-        n = split(time[p], t, ":")
-        for (sum = i = 0; i++ < n; ) sum = sum * 60 + t[i]
-        total += sum; count++
+        if (q != root && !(p in service)) continue
+        total += hundredths(time[p]); count++
+        if (p in removes && !(p in helpers)) removal = p ":" hundredths(time[p])
       }
-      printf "%d %.0f\n", count, total * 100
+      printf "%d %d %s\n", count, total, removal
     }'
 }
 

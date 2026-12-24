@@ -33,7 +33,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - gives Multisim its own name in the Dock instead of Wine's
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
-- notices when a Windows installer hangs, and starts over by itself
+- ends the part of .NET's setup that sometimes never quits, and starts over by itself if a Windows installer hangs
 - has Wine write down where a crash happened, for the app's report
 - can uninstall everything it installed, and deletes nothing else
 - reports its progress to the app
