@@ -95,7 +95,7 @@ enum Texts {
 
     // Starting
     static let starting = "Starting Multisim…"
-    static let startingHint = "This takes about 20 seconds."
+    static let startingHint = "This takes about 20 seconds, the first time up to a minute."
     static let closedTitle = "Multisim closed right after starting"
     static let closedText = "Try to open it again. If that does not help, hold the Option key while you open this app to uninstall it, then install it again."
 

@@ -285,7 +285,14 @@ unpack_wine() {
   remove "$new" "$CACHE/wine.zip"
 }
 
+# Wine adds an empty Screenshots folder to Pictures. Multisim has no use for it.
+drop_screenshots() {
+  [[ $HAD_SCREENSHOTS == yes ]] || rmdir "$HOME/Pictures/Screenshots" 2>/dev/null
+}
+
 make_prefix() {
+  HAD_SCREENSHOTS=no
+  [[ ! -e "$HOME/Pictures/Screenshots" ]] || HAD_SCREENSHOTS=yes
   if [[ -f "$PREFIX/.setup-unfinished" ]]; then
     stop_wine
     remove "$PREFIX"
@@ -298,6 +305,7 @@ make_prefix() {
   WINEDLLOVERRIDES=mscoree=d wine wineboot || fail wine "wineboot"
   wait_wine
   [[ -f "$PREFIX/system.reg" ]] || fail wine "no Windows environment was created"
+  drop_screenshots
 }
 
 # .NET 4.8 goes on top of 4.0. The Windows versions and settings are the ones
@@ -551,6 +559,7 @@ install() {
 
   stage finish
   stop_wine
+  drop_screenshots
   echo "$WINE_VERSION" >"$PREFIX/.setup-complete"
   remove "$PREFIX/.setup-unfinished" "$CACHE"
   log "setup finished"
@@ -561,7 +570,7 @@ install() {
 # itself to the Trash afterwards.
 uninstall() {
   local cache was_used=no
-  ls -d "$PREFIX"/drive_c/users/*/AppData/Roaming/"National Instruments/Circuit Design Suite 14.2" >/dev/null 2>&1 && was_used=yes
+  ls -d "$PREFIX"/drive_c/users/*/AppData/Roaming/"National Instruments/Circuit Design Suite" >/dev/null 2>&1 && was_used=yes
   find_wine && stop_wine
   remove "$PREFIX" "$WINE_HOME" "$CACHE"
   if [[ -e "$PREFIX" || -e "$WINE_HOME" ]]; then

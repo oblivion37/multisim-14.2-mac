@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Multisim's icon in the Dock, so this app gives up its own.
     private func waitForWindow(since start: Date, starting: NSWindow) {
         guard multisim.isRunning else { return }
-        guard multisim.hasWindow || Date().timeIntervalSince(start) > 60 else {
+        guard multisim.hasWindow || Date().timeIntervalSince(start) > 180 else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.waitForWindow(since: start, starting: starting)
             }
