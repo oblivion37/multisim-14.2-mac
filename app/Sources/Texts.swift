@@ -1,0 +1,124 @@
+// Multisim 14.2 for Mac
+// Copyright (C) 2026  the Multisim 14.2 for Mac contributors
+// GNU General Public License, version 3 or later. See the LICENSE file.
+
+import Foundation
+
+/// Every text the app shows.
+enum Texts {
+    static let name = "Multisim 14.2"
+    static let subtitle = "Unofficial installer for Mac"
+
+    // Welcome
+    static let welcome = "This installs NI Multisim 14.2 Education Edition with everything it needs, including the 8051 and PIC microcontrollers."
+    static let facts: [(symbol: String, text: String)] = [
+        ("arrow.down.circle", "Downloads about 2.7 GB from NI, Microsoft, GitHub and the Internet Archive."),
+        ("internaldrive", "Needs 16 GB of free space while it installs."),
+        ("clock", "Takes about 10 minutes after the download. You can keep using your Mac."),
+        ("key", "Multisim needs a licence from NI. Without one, NI offers a 7-day evaluation."),
+    ]
+    static let compilers = "Also install the C compilers for 8051 and PIC (HI-TECH)"
+    static let accept = "I accept the licence terms of the software being installed:"
+    static let acceptHiTech = "HI-TECH (on NI's disc)"
+    static let install = "Install"
+    static let quit = "Quit"
+    static let cancel = "Cancel"
+
+    // Progress
+    static func stage(_ stage: Stage) -> String {
+        switch stage {
+        case .check: return "Checking your Mac"
+        case .download: return "Downloading"
+        case .wine: return "Preparing Windows support"
+        case .dotnet: return "Installing Microsoft .NET"
+        case .multisim: return "Installing Multisim"
+        case .database: return "Setting up the component database"
+        case .compilers: return "Installing the C compilers"
+        case .finish: return "Finishing"
+        }
+    }
+    static func downloaded(_ done: Int64, _ total: Int64) -> String {
+        let style = ByteCountFormatter()
+        style.countStyle = .file
+        let done = style.string(fromByteCount: done), total = style.string(fromByteCount: total)
+        return "\(done) of \(total)"
+    }
+    static func timeLeft(_ seconds: Double) -> String {
+        let minutes = max(1, Int((seconds / 60).rounded()))
+        return "about \(minutes) min left"
+    }
+    static func packages(_ done: Int, _ total: Int) -> String {
+        "Package \(done) of \(total)"
+    }
+    static let dotnetHint = "This is the longest step, about 4 minutes."
+    static let showLog = "Show Log"
+    static let stopTitle = "Stop the installation?"
+    static let stopText = "What has been downloaded so far is kept, so you can continue later."
+    static let stop = "Stop"
+    static let keepGoing = "Continue Installing"
+
+    // Problems
+    static let problem = "The installation did not finish"
+    static let tryAgain = "Try Again"
+    static func explanation(_ code: String) -> String {
+        switch code {
+        case "chip":
+            return "This Mac has an Intel processor. Multisim 14.2 for Mac needs Apple silicon (M1 or later)."
+        case "macos":
+            return "Your version of macOS is too old. Update to macOS 27 or later in System Settings > General > Software Update."
+        case "space":
+            return "There is not enough free space. Free up at least 16 GB and try again."
+        case "disk":
+            return "A file could not be saved. Check that there is enough free space, then try again."
+        case "network":
+            return "The download stopped. Check your internet connection and try again. It continues where it stopped."
+        case "damaged":
+            return "A downloaded file is not the one that was expected, so it was not used. Try again. If it happens every time, please report it."
+        case "remove":
+            return "Some files could not be deleted. Quit Multisim and try again."
+        default:
+            return "Something went wrong in the step “\(code)”. Try again. If it happens every time, please report it and attach the log."
+        }
+    }
+
+    // Ready
+    static let ready = "Multisim 14.2 is ready"
+    static let firstSteps: [(symbol: String, text: String)] = [
+        ("folder", "macOS will ask for access to your Documents and Desktop. Click Allow, or Multisim cannot open and save files there."),
+        ("network", "If macOS asks about devices on your local network, you can click Don't Allow. Only a network licence needs it."),
+        ("key", "In NI's licence window choose Activate if you have a licence, or Evaluate and then No for the 7-day evaluation."),
+        ("cpu", "For 8051 and PIC circuits, set TMAX to 0.001 and TSTEP to 1e-5 in Simulate > Analyses and simulation > Interactive Simulation."),
+        ("rectangle.on.rectangle", "If a window shows its buttons twice, use the lower row."),
+    ]
+    static let compilersFailed = "The C compilers were not installed. Assembly works. To try again, hold the Option key while you open this app."
+    static let open = "Open Multisim"
+
+    // Starting
+    static let starting = "Starting Multisim…"
+    static let startingHint = "This takes about 20 seconds."
+    static let closedTitle = "Multisim closed right after starting"
+    static let closedText = "Try to open it again. If that does not help, hold the Option key while you open this app to uninstall it, then install it again."
+
+    // Outside the Applications folder
+    static let moveTitle = "Move Multisim 14.2 to Applications first"
+    static let moveText = "Drag the app to the Applications folder, then open it from there."
+    static let showApplications = "Show Applications"
+
+    // Managing
+    static let installed = "Multisim 14.2 is installed"
+    static let manageText = "You see this window because the Option key was held down."
+    static let addCompilers = "Add C Compilers"
+    static let uninstall = "Uninstall…"
+    static let uninstallTitle = "Uninstall Multisim 14.2?"
+    static let uninstallText = "Multisim and its Windows environment will be deleted. This cannot be undone. Circuits in your Documents folder are kept, but anything saved on drive C is deleted too."
+    static let uninstallButton = "Uninstall"
+    static let uninstalling = "Uninstalling…"
+    static let removed = "Multisim 14.2 was uninstalled"
+    static let removedText = "To finish, move this app to the Trash."
+
+    // Menu
+    static let about = "About Multisim 14.2 for Mac"
+    static let credits = "Unofficial. Not made or endorsed by NI.\nBased on NI-Multisim-14-for-Linux-and-MacOS by Giovanni De Rosa, Lorenzo Pappalardo and Joseph Moreno.\nFree software under the GNU GPL v3, without any warranty."
+    static let edit = "Edit"
+    static let copy = "Copy"
+}

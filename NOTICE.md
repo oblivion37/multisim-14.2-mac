@@ -1,0 +1,62 @@
+# Notices
+
+## Where this comes from
+
+Multisim 14.2 for Mac is a modified version of
+**[NI-Multisim-14-for-Linux-and-MacOS](https://github.com/ghepardoman/NI-Multisim-14-for-Linux-and-MacOS)**,
+taken at commit `4b6870e` in December 2026.
+
+- Copyright (C) 2026 Giovanni De Rosa, Lorenzo Pappalardo
+- Apple silicon support: Joseph Moreno
+
+The original and this version are licensed under the GNU General Public License,
+version 3 or (at your option) any later version. The full text is in [LICENSE](LICENSE).
+There is no warranty.
+
+## What was changed
+
+All changes were made in December 2026 by the Multisim 14.2 for Mac contributors.
+
+`app/Resources/setup.sh` is based on the original `install.sh`:
+
+- installs Multisim 14.2 Education Edition instead of 14.3
+- only supports Macs with Apple silicon and macOS 27 or later; the Linux and Intel Mac parts were removed
+- needs no Homebrew, Terminal, Python, git, Winetricks or cabextract to be installed first
+- downloads and sets up Wine itself
+- checks the size and SHA-256 checksum of every download, and Wine's code signature; interrupted downloads continue
+- reads NI's disc without mounting it, because its files are marked as unreadable
+- installs Multisim with NI's `nipkg` instead of the graphical installer and the script that watched it
+- no longer installs .NET 3.5, Microsoft Office assemblies, MDAC, WebView2, native GDI+ and MSXML, or separate Visual C++ packages
+- installs the Jet 4.0 files directly, because Jet's own setup fails on many large disks
+- creates stand-ins for the Segoe UI fonts
+- installs the HI-TECH C compilers without anyone having to click through their setup
+- turns off the network services that NI installs for lab hardware
+- can uninstall, and only ever deletes its own folders
+- reports its progress to the app
+
+Removed from the original: the scripts for Multisim 14.0, including a download of a
+licence activator, and the app icon.
+
+Everything else (the app, `hitech.cs`, `standin-font.pl`, `build.sh`, the tools, the
+icon and the documentation) is new and under the same licence.
+
+## What the app downloads
+
+None of this is part of this repository or of the disk image. Each program comes from
+the address in `setup.sh` and has its own licence:
+
+| Program | From | Licence |
+|---|---|---|
+| NI Multisim 14.2 Education Edition, with the HI-TECH C compilers | ni.com | [NI](https://www.ni.com/en/about-ni/legal/software-license-agreement.html), Microchip and HI-TECH |
+| .NET Framework 4 and 4.8 | microsoft.com | [Microsoft](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) |
+| Jet 4.0 Service Pack 8 | archive.org (originally microsoft.com) | Microsoft |
+| MetalSharp Wine 17.0 | github.com | [AGPL-3.0, LGPL-2.1 and others](https://github.com/metalsharp/MetalSharp-Wine/blob/v17.0/docs/LICENSES.md) |
+
+The stand-in fonts are made on your Mac from Wine's own Tahoma (LGPL-2.1 or later).
+
+## Trademarks
+
+Multisim and NI are trademarks of National Instruments Corporation. Microsoft, Windows
+and .NET are trademarks of the Microsoft group of companies. Apple, Mac and macOS are
+trademarks of Apple Inc. This project is not affiliated with, endorsed or sponsored by
+any of them.

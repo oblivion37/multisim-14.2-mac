@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>Multisim 14.2</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.multisim142mac</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Multisim 14.2</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.education</string>
+	<key>LSArchitecturePriority</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>LSMinimumSystemVersion</key>
+	<string>27.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>GNU GPL v3 or later. Not affiliated with NI.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Multisim opens and saves circuits here.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Multisim opens and saves circuits here.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Multisim opens and saves circuits here.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Multisim looks for licence servers and printers. It only needs this if you use a network licence.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Multisim opens and saves circuits here.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Multisim design</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.multisim142mac.design</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.multisim142mac.design</string>
+			<key>UTTypeDescription</key>
+			<string>Multisim design</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ms14</string>
+					<string>ms13</string>
+					<string>ms12</string>
+					<string>ms11</string>
+					<string>ms10</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
