@@ -53,7 +53,10 @@ final class Multisim {
             && !FileManager.default.fileExists(atPath: prefix.appendingPathComponent(".setup-unfinished").path)
     }
 
-    static var isInstalled: Bool { isComplete && wine != nil }
+    /// The mark says that setup.sh was stopped while it put another Wine in place.
+    static var isInstalled: Bool {
+        isComplete && wine != nil && !FileManager.default.fileExists(atPath: prefix.appendingPathComponent(".wine-changed").path)
+    }
 
     /// Whether there is anything to uninstall, even from an installation that was
     /// stopped halfway.

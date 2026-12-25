@@ -42,6 +42,8 @@ APP_ID=io.github.multisim142mac
 
 HANG_MARK="$PREFIX/.setup-hung"
 HANG_LIMIT=90 # seconds
+NEW_WINE_MARK="$PREFIX/.wine-changed" # Multisim must not start before refresh_prefix
+GECKO="$PREFIX/drive_c/windows/syswow64/gecko/2.47.4"
 
 SUITE="Program Files (x86)/National Instruments/Circuit Design Suite 14.2"
 MULTISIM="$PREFIX/drive_c/$SUITE/multisim.exe"
@@ -365,7 +367,9 @@ download_all() {
   for entry in "${DOWNLOADS[@]}"; do
     IFS='|' read -r name size sum parts url <<<"$entry"
     [[ "$name" == "$WINE_ZIP" && "$HAVE_WINE" == yes ]] && continue
-    [[ "$name" != "$WINE_ZIP" && "$HAVE_MULTISIM" == yes ]] && continue
+    if [[ "$name" != "$WINE_ZIP" && "$HAVE_MULTISIM" == yes ]]; then
+      [[ "$name" == gecko-* && ! -d "$GECKO" ]] || continue
+    fi
     WANTED+=("$entry")
     total=$((total + size))
     mkdir -p "$(dirname "$CACHE/$name")" || fail disk "cannot write to $CACHE"
@@ -423,16 +427,20 @@ install_rosetta() {
   echo "@@rosetta"
   log "installing Rosetta"
   run softwareupdate --install-rosetta --agree-to-license
+  has_rosetta && return
+  # Not every Mac allows that without a password, so have macOS ask for it.
+  log "asking for the password"
+  run osascript -e 'do shell script "/usr/sbin/softwareupdate --install-rosetta --agree-to-license" with prompt "Multisim 14.2 needs Rosetta from Apple." with administrator privileges'
   has_rosetta || fail rosetta "Rosetta does not work"
 }
 
 unpack_wine() {
   local new="$WINE_HOME/unpacking"
-  remove "$new"
+  # The old one goes first, because its space was counted as free. The other kind is
+  # from before macOS was updated.
+  remove "$new" "$WINE_HOME/MetalSharp-Wine.app" "$WINE_HOME/MetalSharp-Wine-x86_64.app" "$WINE_HOME/wine-fixes.dylib"
   run ditto -x -k "$CACHE/$WINE_ZIP" "$new" || fail wine "could not unpack Wine"
   wine_is_ok "$new/$WINE_APP" || fail damaged "Wine's signature is not valid"
-  # Also the other kind, from before macOS was updated.
-  remove "$WINE_HOME/MetalSharp-Wine.app" "$WINE_HOME/MetalSharp-Wine-x86_64.app" "$WINE_HOME/wine-fixes.dylib"
   mv "$new/$WINE_APP" "$WINE_HOME/" || fail disk "could not move Wine"
   remove "$new" "$CACHE/$WINE_ZIP"
 }
@@ -461,6 +469,10 @@ make_prefix() {
   [[ -f "$PREFIX/system.reg" ]] || fail wine "no Windows environment was created"
   drop_screenshots
   note_crashes || fail wine "crash settings"
+  install_gecko
+}
+
+install_gecko() {
   local engine
   for engine in "$CACHE"/gecko-*.msi; do
     [[ ! -f "$engine" ]] || wine msiexec /i "$(wine_path "$engine")" /qn || fail wine "${engine##*/}"
@@ -744,12 +756,17 @@ install() {
   download_all
 
   stage wine
-  [[ "$HAVE_WINE" == yes ]] || unpack_wine
+  if [[ "$HAVE_WINE" != yes ]]; then
+    [[ "$HAVE_MULTISIM" != yes ]] || touch "$NEW_WINE_MARK" || fail disk "cannot write to $PREFIX"
+    unpack_wine
+  fi
   name_wine "$wine_app"
   use_wine "$wine_app"
   if [[ "$HAVE_MULTISIM" == yes ]]; then
     refresh_prefix
-    remove "$CACHE"
+    install_gecko
+    stop_wine
+    remove "$NEW_WINE_MARK" "$CACHE"
     log "Wine was put back"
     echo "@@done"
     return
