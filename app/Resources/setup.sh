@@ -74,6 +74,12 @@ DOWNLOADS=(
   "dotnet48.exe|72721568|95889d6de3f2070c07790ad6cf2000d33d9a1bdfc6a381725ab82ab1c314fd53|8|https://download.visualstudio.microsoft.com/download/pr/7afca223-55d2-470a-8edc-6a1739ae3252/abd170b4b0ec15ad0222a809b761a036/ndp48-x86-x64-allos-enu.exe"
   "jet40.exe|3872168|b060246cd499085a31f15873689d5fa7df817e407c8261a5c71fa6b9f7042560|1|https://web.archive.org/web/20210225171713/http://download.microsoft.com/download/4/3/9/4393c9ac-e69e-458d-9f6d-2fe191c51469/Jet40SP8_9xNT.exe"
 )
+# Wine's own web engine. The arm64 Wine has it inside. The other one would ask people
+# to download it as soon as Multisim shows a web page.
+[[ "$WINE_KIND" == arm64 ]] || DOWNLOADS+=(
+  "gecko-x86.msi|55187968|26cecc47706b091908f7f814bddb074c61beb8063318e9efc5a7f789857793d6|2|https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86.msi"
+  "gecko-x86_64.msi|53898752|e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f|2|https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86_64.msi"
+)
 
 # ── Messages, errors, stopping ────────────────────────────────────────────────
 
@@ -226,15 +232,15 @@ wine_is_ok() { # app bundle: right version, untouched, signed by its developer
 # The Dock shows Multisim under the name of the app inside Wine that runs it,
 # "MetalSharp Wine". That name is signed, and macOS does not start the app if it
 # is changed. A translation of the name is not checked and does the same.
-# The x86_64 Wine has no such app, and a library that the app loads into it sets the
-# name, see wine-name.c. This copy is without the mark for downloaded files, so
-# macOS does not ask about it.
+# The x86_64 Wine has no such app. It gets a small library that sets the name, see
+# wine-fixes.c. This copy is without the mark for downloaded files, so macOS does not
+# ask about it.
 name_wine() {
   if [[ "$WINE_KIND" == arm64 ]]; then
     mkdir -p "$1/$WINE_NAMES" &&
       printf '"%s" = "Multisim 14.2";\n' CFBundleName CFBundleDisplayName >"$1/$WINE_NAMES/InfoPlist.strings"
   else
-    cat "$HERE/wine-name.dylib" >"$WINE_HOME/wine-name.dylib"
+    cat "$HERE/wine-fixes.dylib" >"$WINE_HOME/wine-fixes.dylib"
   fi || log "warning: the Dock will not say Multisim"
 }
 
@@ -243,9 +249,14 @@ use_wine() {
   WINE="$WINE_BIN/wine"
   # The last one is on by itself in the arm64 Wine, but not in the other.
   export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0 WINEMSYNC=1
+  # Only for Wine: with System Integrity Protection off, macOS's own tools would try
+  # to load it too, and stop because it is not made for them.
+  WINE_RUN=("$WINE")
+  [[ "${1##*/}" != *x86_64* || ! -f "$WINE_HOME/wine-fixes.dylib" ]] ||
+    WINE_RUN=(env "DYLD_INSERT_LIBRARIES=$WINE_HOME/wine-fixes.dylib" "$WINE")
 }
 
-wine() { run_watched "$WINE" "$@"; }
+wine() { run_watched "${WINE_RUN[@]}" "$@"; }
 wine_path() { "$WINE" winepath -w "$1" 2>/dev/null </dev/null | tr -d '\r'; }
 
 # Waits until Windows has nothing left to do. .NET's compile service never ends by
@@ -420,7 +431,7 @@ unpack_wine() {
   run ditto -x -k "$CACHE/$WINE_ZIP" "$new" || fail wine "could not unpack Wine"
   wine_is_ok "$new/$WINE_APP" || fail damaged "Wine's signature is not valid"
   # Also the other kind, from before macOS was updated.
-  remove "$WINE_HOME/MetalSharp-Wine.app" "$WINE_HOME/MetalSharp-Wine-x86_64.app"
+  remove "$WINE_HOME/MetalSharp-Wine.app" "$WINE_HOME/MetalSharp-Wine-x86_64.app" "$WINE_HOME/wine-fixes.dylib"
   mv "$new/$WINE_APP" "$WINE_HOME/" || fail disk "could not move Wine"
   remove "$new" "$CACHE/$WINE_ZIP"
 }
@@ -449,6 +460,17 @@ make_prefix() {
   [[ -f "$PREFIX/system.reg" ]] || fail wine "no Windows environment was created"
   drop_screenshots
   note_crashes || fail wine "crash settings"
+  local engine
+  for engine in "$CACHE"/gecko-*.msi; do
+    [[ ! -f "$engine" ]] || wine msiexec /i "$(wine_path "$engine")" /qn || fail wine "${engine##*/}"
+  done
+}
+
+# A different Wine first brings the Windows environment up to date. For .NET that ends
+# in a question that nobody expects and that Multisim would wait behind, so leave .NET
+# out of it.
+refresh_prefix() {
+  WINEDLLOVERRIDES=mscoree=d wine wineboot --init && wait_wine || fail wine "update"
 }
 
 # When a program crashes, Wine shows a technical message and a console window.
@@ -684,12 +706,13 @@ compilers() {
   echo "@@done"
 }
 
-# In the same order as the app. The x86_64 one also works on macOS 27, so it stays
-# in use when macOS is updated.
+# In the same order as the app. When macOS is updated, the x86_64 one stays in use on
+# macOS 27, but macOS 28 has no Rosetta for it any more.
 find_wine() {
-  local app apps=("$WINE_HOME/MetalSharp-Wine-x86_64.app")
-  [[ "$WINE_KIND" != arm64 ]] || apps=("$WINE_HOME/$WINE_APP" "/Applications/$WINE_APP" "${apps[@]}")
-  for app in "${apps[@]}"; do
+  local app apps=()
+  [[ "$WINE_KIND" != arm64 ]] || apps=("$WINE_HOME/$WINE_APP" "/Applications/$WINE_APP")
+  ((${MACOS%%.*} >= 28)) || apps+=("$WINE_HOME/MetalSharp-Wine-x86_64.app")
+  for app in ${apps[@]+"${apps[@]}"}; do
     if [[ -x "$app/Contents/MacOS/wine" ]]; then
       use_wine "$app"
       return 0
@@ -724,6 +747,7 @@ install() {
   name_wine "$wine_app"
   use_wine "$wine_app"
   if [[ "$HAVE_MULTISIM" == yes ]]; then
+    refresh_prefix
     remove "$CACHE"
     log "Wine was put back"
     echo "@@done"

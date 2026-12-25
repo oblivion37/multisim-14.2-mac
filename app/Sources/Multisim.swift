@@ -23,8 +23,8 @@ final class Multisim {
     /// There are two kinds of the same Wine. The arm64 one needs macOS 27. Before
     /// that it is the x86_64 one, which runs with Apple's Rosetta. setup.sh chooses
     /// the same way. MULTISIM_WINE is there to test the other one.
-    nonisolated static let usesRosetta = ProcessInfo.processInfo.environment["MULTISIM_WINE"].map { $0 == "x86_64" }
-        ?? (ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
+    nonisolated static let usesRosetta = ProcessInfo.processInfo.environment["MULTISIM_WINE"].map { $0 == "x86_64" } ?? (macOS < 27)
+    nonisolated private static let macOS = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     /// In GB, while it installs. The same numbers are in setup.sh.
     static var neededSpace: Int { isComplete ? 8 : usesRosetta ? 18 : 16 }
     static var hasRosetta: Bool {
@@ -32,20 +32,20 @@ final class Multisim {
     }
 
     /// This app keeps its own copy of Wine. One in Applications comes from
-    /// installing with a script instead. The x86_64 one also works on macOS 27, so
-    /// it stays in use when macOS is updated.
+    /// installing with a script instead. When macOS is updated, the x86_64 one stays
+    /// in use on macOS 27. macOS 28 has no Rosetta for it any more, so there the app
+    /// offers to install the arm64 one.
     private static var wine: URL? {
-        let own = home.appendingPathComponent(".multisim-wine"), x86 = own.appendingPathComponent("MetalSharp-Wine-x86_64.app")
-        let apps = usesRosetta ? [x86] : [own.appendingPathComponent("MetalSharp-Wine.app"),
-                                          URL(fileURLWithPath: "/Applications/MetalSharp-Wine.app"), x86]
+        let own = home.appendingPathComponent(".multisim-wine")
+        var apps: [URL] = []
+        if !usesRosetta { apps += [own.appendingPathComponent("MetalSharp-Wine.app"), URL(fileURLWithPath: "/Applications/MetalSharp-Wine.app")] }
+        if macOS < 28 { apps.append(own.appendingPathComponent("MetalSharp-Wine-x86_64.app")) }
         return apps.map { $0.appendingPathComponent("Contents/MacOS/wine") }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    static var wineKind: String {
-        guard let wine else { return "none" }
-        return wine.path.contains("x86_64") ? "x86_64, with Rosetta" : "arm64"
-    }
+    private static func isX86(_ wine: URL) -> Bool { wine.path.contains("/MetalSharp-Wine-x86_64.app/") }
+    static var wineKind: String { wine.map { isX86($0) ? "x86_64, with Rosetta" : "arm64" } ?? "none" }
 
     /// Multisim itself, even if the Wine to run it is missing.
     static var isComplete: Bool {
@@ -95,9 +95,11 @@ final class Multisim {
         let log = Self.openRunLog()
         Self.note("Multisim starts", in: log)
         try? FileManager.default.removeItem(at: Self.readyFile)
+        let isX86 = Self.wine.map(Self.isX86) ?? false
         process = try Self.run(files, log: log) { process in
-            // 9 and 15: Force Quit, or the Mac shuts down.
-            let killed = process.terminationReason == .uncaughtSignal && [9, 15].contains(process.terminationStatus)
+            // 9 and 15: Force Quit, or the Mac shuts down. The x86_64 Wine only says 1.
+            let killed = process.terminationReason == .uncaughtSignal
+                ? [9, 15].contains(process.terminationStatus) : isX86 && process.terminationStatus == 1
             let crashed = process.terminationStatus != 0 && !killed
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -109,9 +111,18 @@ final class Multisim {
         keepShort(log)
     }
 
+    /// For when Multisim is still starting: there is nothing to save yet.
     func stop() {
         if preparation?.isRunning == true { preparation?.terminate() }
-        process?.terminate()
+        guard let process, process.isRunning else { return }
+        process.terminate()
+        // With the x86_64 Wine that was only the program that waits for Multisim.
+        guard let wine = Self.wine, Self.isX86(wine) else { return }
+        let end = Process()
+        end.executableURL = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
+        end.arguments = ["-k"]
+        end.environment = ["HOME": Self.home.path, "WINEPREFIX": Self.prefix.path, "WINEMSYNC": "1"]
+        try? end.run()
     }
 
     /// Written by the fixes when Multisim's main window appears.
@@ -143,10 +154,10 @@ final class Multisim {
         // The faster way to synchronize. Only the arm64 Wine uses it by itself.
         environment["WINEMSYNC"] = "1"
         environment["LC_ALL"] = "en_US.UTF-8"
-        // The x86_64 Wine calls itself "wine" in the Dock without this, see wine-name.c.
-        let name = home.appendingPathComponent(".multisim-wine/wine-name.dylib")
-        if wine.path.contains("x86_64"), FileManager.default.fileExists(atPath: name.path) {
-            environment["DYLD_INSERT_LIBRARIES"] = name.path
+        // Gives the x86_64 Wine its name in the Dock and a quick start, see wine-fixes.c.
+        let library = home.appendingPathComponent(".multisim-wine/wine-fixes.dylib")
+        if isX86(wine), FileManager.default.fileExists(atPath: library.path) {
+            environment["DYLD_INSERT_LIBRARIES"] = library.path
         }
         if hasFixes {
             environment["APPDOMAIN_MANAGER_ASM"] = "MultisimFixes, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"
@@ -201,17 +212,24 @@ final class Multisim {
         }
     }
 
-    func bringToFront() {
-        guard let process else { return }
-        NSRunningApplication(processIdentifier: process.processIdentifier)?.activate()
-    }
+    func bringToFront() { app?.activate() }
 
-    /// Whether Multisim shows a window yet. Wine makes a program a regular app
-    /// with its first one. Looking at the windows on the screen would miss it
-    /// while another app is in full screen.
-    var hasWindow: Bool {
-        guard let process else { return false }
-        return NSRunningApplication(processIdentifier: process.processIdentifier)?.activationPolicy == .regular
+    /// Whether Multisim shows a window yet. Looking at the windows on the screen
+    /// would miss it while another app is in full screen.
+    var hasWindow: Bool { app != nil }
+
+    /// Wine makes a program a regular app with its first window. The arm64 Wine runs
+    /// Multisim as the program that was started. The x86_64 one starts another
+    /// program for it, so look for the first one with windows that runs in this Wine.
+    private var app: NSRunningApplication? {
+        guard let process, process.isRunning, let wine = Self.wine else { return nil }
+        if !Self.isX86(wine) {
+            return NSRunningApplication(processIdentifier: process.processIdentifier).flatMap { $0.activationPolicy == .regular ? $0 : nil }
+        }
+        let folder = wine.deletingLastPathComponent().deletingLastPathComponent().resolvingSymlinksInPath().path + "/"
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.executableURL?.resolvingSymlinksInPath().path.hasPrefix(folder) == true }
+            .min { ($0.launchDate ?? .distantFuture) < ($1.launchDate ?? .distantFuture) }
     }
 
     /// Wine shows the whole Mac as drive Z.

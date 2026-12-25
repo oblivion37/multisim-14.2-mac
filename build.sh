@@ -28,8 +28,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 echo "==> Compiling"
 swiftc -O -swift-version 5 -target arm64-apple-macos15.0 -framework AppKit -framework SwiftUI \
   -o "$APP/Contents/MacOS/$NAME" app/Sources/*.swift
-clang -Wall -arch x86_64 -mmacosx-version-min=15.0 -O2 -dynamiclib -framework CoreFoundation \
-  -o "$APP/Contents/Resources/wine-name.dylib" app/Sources/wine-name.c
+clang -Wall -arch x86_64 -mmacosx-version-min=15.0 -O2 -dynamiclib -framework CoreFoundation -framework VideoToolbox \
+  -o "$APP/Contents/Resources/wine-fixes.dylib" app/Sources/wine-fixes.c
 swiftc -O -swift-version 5 -framework AppKit -o "$OUT/art" tools/art.swift
 
 echo "==> Drawing the icon and the background"
@@ -44,7 +44,7 @@ cp app/Resources/setup.sh app/Resources/standin-font.pl app/Resources/hitech.cs 
 cp LICENSE NOTICE.md "$APP/Contents/Resources/licenses/"
 chmod 755 "$APP/Contents/Resources/setup.sh"
 xattr -cr "$APP"
-for part in "$APP/Contents/Resources/wine-name.dylib" "$APP"; do
+for part in "$APP/Contents/Resources/wine-fixes.dylib" "$APP"; do
   if [[ "$SIGN_AS" == - ]]; then
     codesign --force --sign - "$part"
   else
