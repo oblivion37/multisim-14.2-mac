@@ -47,7 +47,8 @@ struct SetupView: View {
         case .working: working
         case .failed(let code): message("exclamationmark.triangle.fill", .orange, Texts.problem, Texts.explanation(code))
         case .ready: ready
-        case .manage: message("checkmark.circle.fill", .green, Texts.installed, Texts.manageText)
+        case .manage where Multisim.isInstalled: message("checkmark.circle.fill", .green, Texts.installed, Texts.manageText)
+        case .manage: message("exclamationmark.triangle.fill", .orange, Texts.unfinished, Texts.unfinishedText)
         case .uninstalling:
             VStack(alignment: .leading, spacing: 16) {
                 Text(Texts.uninstalling).font(.title2.bold())
@@ -181,12 +182,16 @@ struct SetupView: View {
                 Button(Texts.open, action: openMultisim).keyboardShortcut(.defaultAction)
             case .manage:
                 Button(Texts.uninstall, role: .destructive, action: requestUninstall)
-                if !Multisim.hasCompilers {
+                if Multisim.isInstalled, !Multisim.hasCompilers {
                     Button(Texts.addCompilers, action: requestCompilers)
                 }
                 Button(Texts.createReport) { Report.create() }
                 Spacer()
-                Button(Texts.open, action: openMultisim).keyboardShortcut(.defaultAction)
+                if Multisim.isInstalled {
+                    Button(Texts.open, action: openMultisim).keyboardShortcut(.defaultAction)
+                } else {
+                    Button(Texts.quit) { NSApp.terminate(nil) }.keyboardShortcut(.defaultAction)
+                }
             case .uninstalling:
                 EmptyView()
             case .removed:

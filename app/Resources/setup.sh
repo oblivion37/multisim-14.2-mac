@@ -247,8 +247,9 @@ name_wine() {
 use_wine() {
   WINE_BIN="$1/Contents/MacOS"
   WINE="$WINE_BIN/wine"
-  # The last one is on by itself in the arm64 Wine, but not in the other.
-  export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0 WINEMSYNC=1
+  # The x86_64 Wine leaves its faster synchronization (WINEMSYNC) off. With it, NI's
+  # installer stood still for a minute each time, for no reason.
+  export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0
   # Only for Wine: with System Integrity Protection off, macOS's own tools would try
   # to load it too, and stop because it is not made for them.
   WINE_RUN=("$WINE")

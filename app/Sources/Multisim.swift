@@ -55,6 +55,14 @@ final class Multisim {
 
     static var isInstalled: Bool { isComplete && wine != nil }
 
+    /// Whether there is anything to uninstall, even from an installation that was
+    /// stopped halfway.
+    static var hasFiles: Bool {
+        [".multisim142", ".multisim-wine", "Library/Caches/multisim-14.2-mac"].contains {
+            FileManager.default.fileExists(atPath: home.appendingPathComponent($0).path)
+        }
+    }
+
     static var hasCompilers: Bool {
         ["HC51/9.60/bin/c51.exe", "PICC/9.82/bin/picc.exe"].allSatisfy {
             FileManager.default.fileExists(atPath: prefix.appendingPathComponent(
@@ -121,7 +129,7 @@ final class Multisim {
         let end = Process()
         end.executableURL = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
         end.arguments = ["-k"]
-        end.environment = ["HOME": Self.home.path, "WINEPREFIX": Self.prefix.path, "WINEMSYNC": "1"]
+        end.environment = ["HOME": Self.home.path, "WINEPREFIX": Self.prefix.path]
         try? end.run()
     }
 
@@ -151,8 +159,6 @@ final class Multisim {
         // Multisim calculates with x87 instructions. FEX rounds those to 64 bits
         // in 32-bit programs unless it is told not to.
         environment["FEX_X87REDUCEDPRECISION"] = "0"
-        // The faster way to synchronize. Only the arm64 Wine uses it by itself.
-        environment["WINEMSYNC"] = "1"
         environment["LC_ALL"] = "en_US.UTF-8"
         // Gives the x86_64 Wine its name in the Dock and a quick start, see wine-fixes.c.
         let library = home.appendingPathComponent(".multisim-wine/wine-fixes.dylib")

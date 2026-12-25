@@ -39,10 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         didLaunch = true
         if !isInApplications {
             askToMove()
+        } else if Multisim.hasFiles, optionWasDown || NSEvent.modifierFlags.contains(.option) {
+            showSetup(page: .manage)
         } else if !Multisim.isInstalled {
             showSetup(page: .welcome)
-        } else if optionWasDown || NSEvent.modifierFlags.contains(.option) {
-            showSetup(page: .manage)
         } else {
             startMultisim()
         }

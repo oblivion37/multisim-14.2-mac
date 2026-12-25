@@ -136,6 +136,8 @@ enum Texts {
     // Managing
     static let installed = "Multisim 14.2 is installed"
     static let manageText = "You see this window because the Option key was held down.\n\nIf something goes wrong in Multisim, click Create Report. It makes one text file about Multisim that you can add to an issue on GitHub. Your name and your files are not in it.\n\nUninstall removes Multisim, everything it installed and this app. Your circuits in the Documents folder stay."
+    static let unfinished = "Multisim 14.2 is not completely installed"
+    static let unfinishedText = "You see this window because the Option key was held down.\n\nTo finish the installation, quit and open the app again without the Option key. What has been downloaded so far is still there.\n\nUninstall removes everything that was downloaded and installed, and this app. Your circuits in the Documents folder stay."
     static let addCompilers = "Add C Compilers"
     static let stillOpen = "Close Multisim first"
     static let stillOpenText = "Save your circuits, close Multisim and try again."
