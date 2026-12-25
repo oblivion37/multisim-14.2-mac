@@ -61,7 +61,7 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text(setup.isRepair ? Texts.repair : Texts.welcome).font(.title3)
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(setup.isRepair ? Texts.repairFacts : Texts.facts(space: Multisim.neededSpace), id: \.text) { row($0.symbol, $0.text) }
+                ForEach(setup.isRepair ? Texts.repairFacts : Texts.facts, id: \.text) { row($0.symbol, $0.text) }
             }
             Spacer(minLength: 0)
             if !setup.isRepair { Toggle(Texts.compilers, isOn: $setup.withCompilers) }

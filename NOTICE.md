@@ -30,7 +30,8 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - no longer installs .NET 3.5, Microsoft Office assemblies, MDAC, WebView2, native GDI+ and MSXML, or separate Visual C++ packages
 - installs the Jet 4.0 files directly, because Jet's own setup fails on many large disks
 - creates stand-ins for the Segoe UI fonts
-- gives Multisim its own name in the Dock instead of Wine's
+- gives Multisim its own name in the Dock instead of Wine's; on macOS 15 and 26 this is done by `wine-fixes.c`, which also keeps Wine from checking the signature of all its files at every start
+- installs Wine's web engine on macOS 15 and 26, where Wine does not bring it along
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
 - corrects what Wine gets wrong about Multisim's windows and menus, with `multisim-fixes.cs`
@@ -43,8 +44,9 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 Removed from the original: the scripts for Multisim 14.0, including a download of a
 licence activator, and the app icon.
 
-Everything else (the app, `hitech.cs`, `multisim-fixes.cs`, `standin-font.pl`,
-`build.sh`, the tools, the icon and the documentation) is new and under the same licence.
+Everything else (the app, `hitech.cs`, `multisim-fixes.cs`, `wine-fixes.c`,
+`standin-font.pl`, `build.sh`, the tools, the icon and the documentation) is new and
+under the same licence.
 
 ## What the app downloads
 
@@ -56,6 +58,7 @@ the address in `setup.sh` and has its own licence:
 | NI Multisim 14.2 Education Edition, with the HI-TECH C compilers | ni.com | [NI](https://www.ni.com/en/about-ni/legal/software-license-agreement.html), Microchip and HI-TECH |
 | .NET Framework 4 and 4.8 | microsoft.com | [Microsoft](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) |
 | Jet 4.0 Service Pack 8 | archive.org (originally microsoft.com) | Microsoft |
+| Wine Gecko 2.47.4, only on macOS 15 and 26 | winehq.org | [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/) |
 | Rosetta, only on macOS 15 and 26 and if it is missing | Apple, through macOS | [Apple](https://www.apple.com/legal/sla/) |
 | MetalSharp Wine 17.0 | github.com | [AGPL-3.0, LGPL-2.1 and others](https://github.com/metalsharp/MetalSharp-Wine/blob/v17.0/docs/LICENSES.md) |
 

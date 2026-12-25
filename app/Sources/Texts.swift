@@ -11,9 +11,11 @@ enum Texts {
 
     // Welcome
     static let welcome = "This installs NI Multisim 14.2 Education Edition with everything it needs, including the 8051 and PIC microcontrollers."
-    static func facts(space: Int) -> [(symbol: String, text: String)] {[
-        ("arrow.down.circle", "Downloads about 2.7 GB from NI, Microsoft, GitHub and the Internet Archive."),
-        ("internaldrive", "Needs \(space) GB of free space while it installs."),
+    @MainActor static var facts: [(symbol: String, text: String)] {[
+        ("arrow.down.circle", Multisim.usesRosetta
+            ? "Downloads about 2.8 GB from NI, Microsoft, GitHub, WineHQ and the Internet Archive."
+            : "Downloads about 2.7 GB from NI, Microsoft, GitHub and the Internet Archive."),
+        ("internaldrive", "Needs \(Multisim.neededSpace) GB of free space while it installs."),
         ("clock", "Takes about 10 minutes after the download. You can keep using your Mac."),
         ("key", "Multisim needs a licence from NI. Without one, NI offers a 7-day evaluation."),
     ]}
