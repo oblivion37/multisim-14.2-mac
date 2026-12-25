@@ -213,7 +213,8 @@ remove() {
       "${HOME:?}/Library/Caches/multisim-14.2-mac" | "${HOME:?}/Library/Caches/multisim-14.2-mac/"?* | \
       "${HOME:?}/Library/"*"/$APP_ID" | "${HOME:?}/Library/"*"/$APP_ID".* | \
       "${HOME:?}/Library/Logs/WineMetalGL" | \
-      /var/folders/*"/C/$APP_ID" | /var/folders/*/C/com.metalsharp.wine | /var/folders/*/C/mullion)
+      /var/folders/*"/C/$APP_ID" | /var/folders/*/C/com.metalsharp.wine | /var/folders/*/C/mullion | \
+      /var/folders/*/C/org.winehq.wine)
       rm -rf -- "${target:?}" 2>>"$LOG"
       ;;
     *) log "refused to delete $target" ;;
@@ -821,9 +822,9 @@ uninstall() {
   cache="$(getconf DARWIN_USER_CACHE_DIR)"
   remove "$cache$APP_ID" "$HOME/Library/Caches/$APP_ID" "$HOME/Library/HTTPStorages/$APP_ID" \
     "$HOME/Library/Preferences/$APP_ID.plist" "$HOME/Library/Saved Application State/$APP_ID.savedState"
-  # Wine's own, unless it is also installed as an app and used for something else.
-  [[ -d /Applications/MetalSharp-Wine.app ]] ||
-    remove "${cache}com.metalsharp.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
+  # Wine's own, unless there is another Wine that uses them too.
+  ls -d /Applications/*[Ww]ine*.app /Applications/CrossOver.app /opt/homebrew/bin/wine /usr/local/bin/wine >/dev/null 2>&1 ||
+    remove "${cache}com.metalsharp.wine" "${cache}org.winehq.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
   # FEX leaves these behind. rmdir only takes them if they are empty.
   rmdir "$HOME/.config/fex-emu/AppConfig" "$HOME/.config/fex-emu" "$HOME/.config" 2>/dev/null
   rm -f -- "${LOG:?}" "${RUN_LOG:?}" "${REPORT:?}"

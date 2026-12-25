@@ -16,7 +16,7 @@ enum Texts {
             ? "Downloads about 2.8 GB from NI, Microsoft, GitHub, WineHQ and the Internet Archive."
             : "Downloads about 2.7 GB from NI, Microsoft, GitHub and the Internet Archive."),
         ("internaldrive", "Needs \(Multisim.neededSpace) GB of free space while it installs."),
-        ("clock", "Takes about 10 minutes after the download. You can keep using your Mac."),
+        ("clock", "Takes about \(Multisim.usesRosetta ? "10 to 20" : "10") minutes after the download. You can keep using your Mac."),
         ("key", "Multisim needs a licence from NI. Without one, NI offers a 7-day evaluation."),
     ]}
 
@@ -60,8 +60,9 @@ enum Texts {
         "Package \(done) of \(total)"
     }
     static let rosetta = "Installing Apple's Rosetta, which runs Intel programs."
-    static let dotnetHint = "This is the longest step, about 4 minutes."
-    static let startedOver = "It got stuck, so the app started this part again. This takes about 4 minutes."
+    static let dotnetHint = Multisim.usesRosetta ? "This step can take 10 minutes." : "This is the longest step, about 4 minutes."
+    static let startedOver = "It got stuck, so the app started this part again. "
+        + (Multisim.usesRosetta ? "This can take 10 minutes." : "This takes about 4 minutes.")
     static let stopTitle = "Stop the installation?"
     static let stopText = "What has been downloaded so far is kept, so you can continue later."
     static let stop = "Stop"
@@ -122,7 +123,9 @@ enum Texts {
 
     // Starting
     static let starting = "Starting Multisim…"
-    static let startingHint = "This takes 10 to 20 seconds, the first time up to a minute."
+    static let startingHint = Multisim.usesRosetta
+        ? "This takes 15 to 30 seconds, the first time a minute or more."
+        : "This takes 10 to 20 seconds, the first time up to a minute."
     static let closedTitle = "Multisim closed right after starting"
     static let crashedTitle = "Multisim closed because of an error"
     static let crashedText = "What you did not save is lost. If it happens again, click Create Report and report it on GitHub."

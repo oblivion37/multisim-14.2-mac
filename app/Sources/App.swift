@@ -232,9 +232,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: Windows, menu, quitting
 
     private func makeWindow<Content: View>(_ content: Content, closable: Bool) -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: content))
+        let controller = NSHostingController(rootView: content)
+        let window = NSWindow(contentViewController: controller)
         window.title = Texts.name
         window.styleMask = closable ? [.titled, .closable, .miniaturizable] : [.titled]
+        // On macOS 15 it only gets its size later, and would not be in the middle.
+        window.setContentSize(controller.view.fittingSize)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()

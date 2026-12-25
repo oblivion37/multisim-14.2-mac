@@ -52,7 +52,7 @@ macOS blocks the app the first time, because it isn't signed with a paid Apple d
 
 **3. Install Multisim**
 
-Accept the licence terms and click Install. The app downloads Multisim and sets it up. This takes about 10 minutes plus the download. Then click Open Multisim.
+Accept the licence terms and click Install. The app downloads Multisim and sets it up. This takes 10 to 20 minutes plus the download. Then click Open Multisim.
 
 </td>
 <td><img src="docs/step-3.png" alt="The setup window"></td>
@@ -62,7 +62,7 @@ Accept the licence terms and click Install. The app downloads Multisim and sets 
 When Multisim starts for the first time:
 
 - macOS asks for access to your Documents and Desktop folders. Click Allow, or Multisim can't open and save files there.
-- macOS may also ask about devices on your local network. Only a network licence needs this, so you can click Don't Allow.
+- macOS may also ask about devices on your local network, sometimes already during the installation. Only a network licence needs this, so you can click Don't Allow.
 - NI's licence window opens. Click Activate if you have a licence. For the trial, click Evaluate and then No.
 
 ## 8051 and PIC
