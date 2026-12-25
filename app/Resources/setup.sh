@@ -19,7 +19,8 @@
 # usage: setup.sh install [--no-compilers] | compilers | fixes | uninstall | status
 #
 # Lines that start with @@ are for the app:
-#   @@stage NAME   @@bytes DONE TOTAL   @@count DONE TOTAL   @@no-compilers   @@fail CODE   @@done
+#   @@stage NAME   @@bytes DONE TOTAL   @@count DONE TOTAL   @@rosetta   @@again
+#   @@no-compilers   @@fail CODE   @@done
 
 set -u
 umask 022
@@ -42,16 +43,33 @@ APP_ID=io.github.multisim142mac
 HANG_MARK="$PREFIX/.setup-hung"
 HANG_LIMIT=90 # seconds
 
-WINE_VERSION=17.0
-WINE_TEAM=TQK8H7V7RP
-WINE_NAMES=Contents/lib/wine/aarch64-unix/wine.app/Contents/Resources/en.lproj
 SUITE="Program Files (x86)/National Instruments/Circuit Design Suite 14.2"
 MULTISIM="$PREFIX/drive_c/$SUITE/multisim.exe"
-NEEDED_GB=16
+
+# There are two kinds of the same Wine. The arm64 one needs macOS 27. Before that it
+# is the x86_64 one, which runs with Apple's Rosetta. The app chooses the same way.
+MACOS="$(sw_vers -productVersion)"
+WINE_KIND="${MULTISIM_WINE:-}" # to test the other one
+[[ -n "$WINE_KIND" ]] || if ((${MACOS%%.*} >= 27)); then WINE_KIND=arm64; else WINE_KIND=x86_64; fi
+WINE_VERSION=17.0
+WINE_TEAM=TQK8H7V7RP
+if [[ "$WINE_KIND" == arm64 ]]; then
+  WINE_APP=MetalSharp-Wine.app
+  WINE_NAMES=Contents/lib/wine/aarch64-unix/wine.app/Contents/Resources/en.lproj
+  WINE_ZIP=wine.zip
+  WINE_DOWNLOAD="1626604585|58cf423adc02731d9ab285d2b47c30d16eb6826c834c2f0e4ba512dba08fe6a9|4|https://github.com/metalsharp/MetalSharp-Wine/releases/download/v17.0/MetalSharp-Wine-17.0-arm64.zip"
+  NEEDED_GB=16
+else
+  WINE_APP=MetalSharp-Wine-x86_64.app
+  WINE_NAMES=Contents/Resources/en.lproj
+  WINE_ZIP=wine-x86_64.zip
+  WINE_DOWNLOAD="1646501974|90d4d326346b6c9e8c1d094860b0e2b20d32c6ca48a918bf9761c71550833801|4|https://github.com/metalsharp/MetalSharp-Wine/releases/download/v17.0/MetalSharp-Wine-17.0-x86_64.zip"
+  NEEDED_GB=18
+fi
 
 # name | size in bytes | SHA-256 | connections | address
 DOWNLOADS=(
-  "wine.zip|1626604585|58cf423adc02731d9ab285d2b47c30d16eb6826c834c2f0e4ba512dba08fe6a9|4|https://github.com/metalsharp/MetalSharp-Wine/releases/download/v17.0/MetalSharp-Wine-17.0-arm64.zip"
+  "$WINE_ZIP|$WINE_DOWNLOAD"
   "multisim.iso|927229952|f6d5ad8a6f3b9e7e7cca123996e6729702497be710949781f12296216515822a|8|https://download.ni.com/support/nipkg/products/ni-c/ni-cds-educational/14.2/offline/ni-cds-educational_14.2.0_offline.iso"
   "dotnet40.exe|50449456|65e064258f2e418816b304f646ff9e87af101e4c9552ab064bb74d281c38659f|4|https://download.microsoft.com/download/9/5/A/95A9616B-7A37-4AF6-BC36-D6EA96C8DAAE/dotNetFx40_Full_x86_x64.exe"
   "dotnet48.exe|72721568|95889d6de3f2070c07790ad6cf2000d33d9a1bdfc6a381725ab82ab1c314fd53|8|https://download.visualstudio.microsoft.com/download/pr/7afca223-55d2-470a-8edc-6a1739ae3252/abd170b4b0ec15ad0222a809b761a036/ndp48-x86-x64-allos-enu.exe"
@@ -218,7 +236,8 @@ name_wine() {
 use_wine() {
   WINE_BIN="$1/Contents/MacOS"
   WINE="$WINE_BIN/wine"
-  export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0
+  # The last one is on by itself in the arm64 Wine, but not in the other.
+  export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0 WINEMSYNC=1
 }
 
 wine() { run_watched "$WINE" "$@"; }
@@ -328,8 +347,8 @@ download_all() {
   WANTED=()
   for entry in "${DOWNLOADS[@]}"; do
     IFS='|' read -r name size sum parts url <<<"$entry"
-    [[ "$name" == wine.zip && "$HAVE_WINE" == yes ]] && continue
-    [[ "$name" != wine.zip && "$HAVE_MULTISIM" == yes ]] && continue
+    [[ "$name" == "$WINE_ZIP" && "$HAVE_WINE" == yes ]] && continue
+    [[ "$name" != "$WINE_ZIP" && "$HAVE_MULTISIM" == yes ]] && continue
     WANTED+=("$entry")
     total=$((total + size))
     mkdir -p "$(dirname "$CACHE/$name")" || fail disk "cannot write to $CACHE"
@@ -365,7 +384,7 @@ download_all() {
 check_mac() {
   local free
   [[ "$(uname -s)" == Darwin && "$(sysctl -in hw.optional.arm64)" == 1 ]] || fail chip "not Apple Silicon"
-  [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]] || fail macos "macOS $(sw_vers -productVersion)"
+  ((${MACOS%%.*} >= 15)) || fail macos "macOS $MACOS"
   mkdir -p "$CACHE" "$WINE_HOME" || fail disk "cannot create folders"
   free=$(($(df -k "$HOME" | awk 'NR==2 {print $4}') / 1048576))
   # What an earlier attempt left behind does not have to fit again. An unfinished
@@ -373,18 +392,32 @@ check_mac() {
   local used=("$CACHE" "$WINE_HOME")
   [[ ! -f "$PREFIX/.setup-unfinished" ]] || used+=("$PREFIX")
   free=$((free + $(du -sk "${used[@]}" 2>/dev/null | awk '{sum += $1} END {printf "%d", sum / 1048576}')))
-  log "macOS $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string), $free GB free"
+  log "macOS $MACOS, $(sysctl -n machdep.cpu.brand_string), $free GB free, $WINE_KIND Wine"
   ((free >= NEEDED_GB)) || fail space "$free GB free, $NEEDED_GB GB needed"
+  [[ "$WINE_KIND" == arm64 ]] || install_rosetta
+}
+
+has_rosetta() { arch -x86_64 /usr/bin/true 2>/dev/null; }
+
+# macOS has it from the start or gets it from Apple, once for all programs. The app
+# asks to accept Apple's terms for it.
+install_rosetta() {
+  has_rosetta && return
+  echo "@@rosetta"
+  log "installing Rosetta"
+  run softwareupdate --install-rosetta --agree-to-license
+  has_rosetta || fail rosetta "Rosetta does not work"
 }
 
 unpack_wine() {
   local new="$WINE_HOME/unpacking"
   remove "$new"
-  run ditto -x -k "$CACHE/wine.zip" "$new" || fail wine "could not unpack Wine"
-  wine_is_ok "$new/MetalSharp-Wine.app" || fail damaged "Wine's signature is not valid"
-  remove "$WINE_HOME/MetalSharp-Wine.app"
-  mv "$new/MetalSharp-Wine.app" "$WINE_HOME/" || fail disk "could not move Wine"
-  remove "$new" "$CACHE/wine.zip"
+  run ditto -x -k "$CACHE/$WINE_ZIP" "$new" || fail wine "could not unpack Wine"
+  wine_is_ok "$new/$WINE_APP" || fail damaged "Wine's signature is not valid"
+  # Also the other kind, from before macOS was updated.
+  remove "$WINE_HOME/MetalSharp-Wine.app" "$WINE_HOME/MetalSharp-Wine-x86_64.app"
+  mv "$new/$WINE_APP" "$WINE_HOME/" || fail disk "could not move Wine"
+  remove "$new" "$CACHE/$WINE_ZIP"
 }
 
 # Wine adds an empty Screenshots folder to Pictures. Multisim has no use for it.
@@ -647,9 +680,12 @@ compilers() {
   echo "@@done"
 }
 
+# In the same order as the app. The x86_64 one also works on macOS 27, so it stays
+# in use when macOS is updated.
 find_wine() {
-  local app
-  for app in "$WINE_HOME/MetalSharp-Wine.app" /Applications/MetalSharp-Wine.app; do
+  local app apps=("$WINE_HOME/MetalSharp-Wine-x86_64.app")
+  [[ "$WINE_KIND" != arm64 ]] || apps=("$WINE_HOME/$WINE_APP" "/Applications/$WINE_APP" "${apps[@]}")
+  for app in "${apps[@]}"; do
     if [[ -x "$app/Contents/MacOS/wine" ]]; then
       use_wine "$app"
       return 0
@@ -659,18 +695,22 @@ find_wine() {
 }
 
 install() {
-  local wine_app="$WINE_HOME/MetalSharp-Wine.app"
+  local wine_app="$WINE_HOME/$WINE_APP"
   NO_COMPILERS="${1:-}"
   trap on_stop TERM INT HUP
   rm -f -- "$HANG_MARK"
   log "setup started"
   stage check
+  # Multisim is there and only Wine is not, or not the right one any more: keep
+  # Multisim, with its licence.
+  HAVE_MULTISIM=no
+  if [[ -f "$MULTISIM" && ! -f "$PREFIX/.setup-unfinished" ]]; then
+    HAVE_MULTISIM=yes
+    NEEDED_GB=8
+  fi
   check_mac
   HAVE_WINE=no
   wine_is_ok "$wine_app" && HAVE_WINE=yes
-  # Multisim is there and only Wine is gone: keep it, with its licence.
-  HAVE_MULTISIM=no
-  [[ -f "$MULTISIM" && ! -f "$PREFIX/.setup-unfinished" ]] && HAVE_MULTISIM=yes
 
   stage download
   download_all

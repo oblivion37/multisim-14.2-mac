@@ -20,21 +20,40 @@ final class Multisim {
     /// Where in Multisim the last crash happened. Wine writes it, see setup.sh.
     static let crashLog = prefix.appendingPathComponent("drive_c/windows/temp/crash.txt")
 
+    /// There are two kinds of the same Wine. The arm64 one needs macOS 27. Before
+    /// that it is the x86_64 one, which runs with Apple's Rosetta. setup.sh chooses
+    /// the same way. MULTISIM_WINE is there to test the other one.
+    nonisolated static let usesRosetta = ProcessInfo.processInfo.environment["MULTISIM_WINE"].map { $0 == "x86_64" }
+        ?? (ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
+    /// In GB, while it installs. The same numbers are in setup.sh.
+    static var neededSpace: Int { isComplete ? 8 : usesRosetta ? 18 : 16 }
+    static var hasRosetta: Bool {
+        FileManager.default.fileExists(atPath: "/Library/Apple/usr/libexec/oah/libRosettaRuntime")
+    }
+
     /// This app keeps its own copy of Wine. One in Applications comes from
-    /// installing with a script instead.
+    /// installing with a script instead. The x86_64 one also works on macOS 27, so
+    /// it stays in use when macOS is updated.
     private static var wine: URL? {
-        [home.appendingPathComponent(".multisim-wine/MetalSharp-Wine.app"),
-         URL(fileURLWithPath: "/Applications/MetalSharp-Wine.app")]
-            .map { $0.appendingPathComponent("Contents/MacOS/wine") }
+        let own = home.appendingPathComponent(".multisim-wine"), x86 = own.appendingPathComponent("MetalSharp-Wine-x86_64.app")
+        let apps = usesRosetta ? [x86] : [own.appendingPathComponent("MetalSharp-Wine.app"),
+                                          URL(fileURLWithPath: "/Applications/MetalSharp-Wine.app"), x86]
+        return apps.map { $0.appendingPathComponent("Contents/MacOS/wine") }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    static var isInstalled: Bool {
-        let files = FileManager.default
-        return files.fileExists(atPath: program.path)
-            && !files.fileExists(atPath: prefix.appendingPathComponent(".setup-unfinished").path)
-            && wine != nil
+    static var wineKind: String {
+        guard let wine else { return "none" }
+        return wine.path.contains("x86_64") ? "x86_64, with Rosetta" : "arm64"
     }
+
+    /// Multisim itself, even if the Wine to run it is missing.
+    static var isComplete: Bool {
+        FileManager.default.fileExists(atPath: program.path)
+            && !FileManager.default.fileExists(atPath: prefix.appendingPathComponent(".setup-unfinished").path)
+    }
+
+    static var isInstalled: Bool { isComplete && wine != nil }
 
     static var hasCompilers: Bool {
         ["HC51/9.60/bin/c51.exe", "PICC/9.82/bin/picc.exe"].allSatisfy {
@@ -121,6 +140,8 @@ final class Multisim {
         // Multisim calculates with x87 instructions. FEX rounds those to 64 bits
         // in 32-bit programs unless it is told not to.
         environment["FEX_X87REDUCEDPRECISION"] = "0"
+        // The faster way to synchronize. Only the arm64 Wine uses it by itself.
+        environment["WINEMSYNC"] = "1"
         environment["LC_ALL"] = "en_US.UTF-8"
         if hasFixes {
             environment["APPDOMAIN_MANAGER_ASM"] = "MultisimFixes, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"

@@ -59,20 +59,25 @@ struct SetupView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(Texts.welcome).font(.title3)
+            Text(setup.isRepair ? Texts.repair : Texts.welcome).font(.title3)
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(Texts.facts, id: \.text) { row($0.symbol, $0.text) }
+                ForEach(setup.isRepair ? Texts.repairFacts : Texts.facts(space: Multisim.neededSpace), id: \.text) { row($0.symbol, $0.text) }
             }
             Spacer(minLength: 0)
-            Toggle(Texts.compilers, isOn: $setup.withCompilers)
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle(Texts.accept, isOn: $setup.accepted)
-                HStack(spacing: 14) {
-                    Link("NI Multisim", destination: URL(string: "https://www.ni.com/en/about-ni/legal/software-license-agreement.html")!)
-                    Link("Microsoft .NET", destination: URL(string: "https://dotnet.microsoft.com/en-us/dotnet_library_license.htm")!)
-                    if setup.withCompilers { Text(Texts.acceptHiTech).foregroundStyle(.secondary) }
+            if !setup.isRepair { Toggle(Texts.compilers, isOn: $setup.withCompilers) }
+            if !setup.isRepair || setup.needsRosetta {
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(Texts.accept, isOn: $setup.accepted)
+                    HStack(spacing: 14) {
+                        if !setup.isRepair {
+                            Link("NI Multisim", destination: URL(string: "https://www.ni.com/en/about-ni/legal/software-license-agreement.html")!)
+                            Link("Microsoft .NET", destination: URL(string: "https://dotnet.microsoft.com/en-us/dotnet_library_license.htm")!)
+                        }
+                        if setup.needsRosetta { Link("Apple Rosetta", destination: URL(string: "https://www.apple.com/legal/sla/")!) }
+                        if !setup.isRepair, setup.withCompilers { Text(Texts.acceptHiTech).foregroundStyle(.secondary) }
+                    }
+                    .padding(.leading, 20)
                 }
-                .padding(.leading, 20)
             }
         }
     }
@@ -105,7 +110,8 @@ struct SetupView: View {
     }
 
     private var stages: [Stage] {
-        Stage.allCases.filter { $0 != .compilers || setup.withCompilers }
+        if setup.isRepair { return [.check, .download, .wine] }
+        return Stage.allCases.filter { $0 != .compilers || setup.withCompilers }
     }
 
     /// Below zero: done. Zero: now. Above zero: still to come.
@@ -155,7 +161,7 @@ struct SetupView: View {
                 Button(Texts.quit) { NSApp.terminate(nil) }
                 Button(Texts.install) { setup.install() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!setup.accepted)
+                    .disabled(!setup.accepted && (!setup.isRepair || setup.needsRosetta))
             case .working:
                 Spacer()
                 Button(Texts.cancel, action: requestStop).keyboardShortcut(.cancelAction)

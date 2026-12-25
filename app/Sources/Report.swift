@@ -41,7 +41,8 @@ enum Report {
             ("macOS", ProcessInfo.processInfo.operatingSystemVersionString),
             ("Mac", "\(system("hw.model")), \(system("machdep.cpu.brand_string")), \(ProcessInfo.processInfo.physicalMemory >> 30) GB memory"),
             ("Free space", "\(free / 1_000_000_000) GB"),
-            ("Multisim", Multisim.isInstalled ? "installed" : "not installed"),
+            ("Multisim", Multisim.isComplete ? "installed" : "not installed"),
+            ("Wine", Multisim.wineKind),
             ("C compilers", Multisim.hasCompilers ? "installed" : "not installed"),
             ("Fixes", Multisim.hasFixes ? "installed" : "not installed"),
         ]

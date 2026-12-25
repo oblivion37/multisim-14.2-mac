@@ -11,11 +11,18 @@ enum Texts {
 
     // Welcome
     static let welcome = "This installs NI Multisim 14.2 Education Edition with everything it needs, including the 8051 and PIC microcontrollers."
-    static let facts: [(symbol: String, text: String)] = [
+    static func facts(space: Int) -> [(symbol: String, text: String)] {[
         ("arrow.down.circle", "Downloads about 2.7 GB from NI, Microsoft, GitHub and the Internet Archive."),
-        ("internaldrive", "Needs 16 GB of free space while it installs."),
+        ("internaldrive", "Needs \(space) GB of free space while it installs."),
         ("clock", "Takes about 10 minutes after the download. You can keep using your Mac."),
         ("key", "Multisim needs a licence from NI. Without one, NI offers a 7-day evaluation."),
+    ]}
+
+    // Welcome, when Multisim is there but the Wine for it is not
+    static let repair = "Multisim is installed, but the part that runs Windows programs on a Mac is missing or does not work with this version of macOS. This installs it again."
+    static let repairFacts: [(symbol: String, text: String)] = [
+        ("arrow.down.circle", "Downloads about 1.6 GB from GitHub and needs 8 GB of free space."),
+        ("checkmark.circle", "Multisim, your circuits, settings and licence stay."),
     ]
     static let compilers = "Also install the C compilers for 8051 and PIC (HI-TECH)"
     static let accept = "I accept the licence terms of the software being installed:"
@@ -50,6 +57,7 @@ enum Texts {
     static func packages(_ done: Int, _ total: Int) -> String {
         "Package \(done) of \(total)"
     }
+    static let rosetta = "Installing Apple's Rosetta, which runs Intel programs."
     static let dotnetHint = "This is the longest step, about 4 minutes."
     static let startedOver = "It got stuck, so the app started this part again. This takes about 4 minutes."
     static let stopTitle = "Stop the installation?"
@@ -60,14 +68,16 @@ enum Texts {
     // Problems
     static let problem = "The installation did not finish"
     static let tryAgain = "Try Again"
-    static func explanation(_ code: String) -> String {
+    @MainActor static func explanation(_ code: String) -> String {
         switch code {
         case "chip":
             return "This Mac has an Intel processor. Multisim 14.2 for Mac needs Apple silicon (M1 or later)."
         case "macos":
-            return "Your version of macOS is too old. Update to macOS 27 or later in System Settings > General > Software Update."
+            return "Your version of macOS is too old. Update to macOS 15 or later in System Settings > General > Software Update."
+        case "rosetta":
+            return "Apple's Rosetta could not be installed. Multisim needs it on macOS 15 and 26. Check your internet connection and try again. If a school or company manages this Mac, ask them to allow Rosetta."
         case "space":
-            return "There is not enough free space. Free up at least 16 GB and try again."
+            return "There is not enough free space. Free up at least \(Multisim.neededSpace) GB and try again."
         case "disk":
             return "A file could not be saved. Check that there is enough free space, then try again."
         case "network":

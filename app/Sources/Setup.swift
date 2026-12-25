@@ -35,7 +35,15 @@ final class Setup: ObservableObject {
     private var speed: (bytes: Int64, time: Date)?
     private var averageSpeed = 0.0
 
-    init(page: Page) { self.page = page }
+    /// Multisim is there and only the Wine for it is not, so setup.sh leaves the
+    /// rest alone.
+    let isRepair: Bool
+    let needsRosetta = Multisim.usesRosetta && !Multisim.hasRosetta
+
+    init(page: Page) {
+        self.page = page
+        isRepair = page == .welcome && Multisim.isComplete
+    }
 
     var isWorking: Bool { process != nil }
 
@@ -142,6 +150,8 @@ final class Setup: ObservableObject {
             guard let done = Int(words[1]), let total = Int(words[2]), total > 0 else { return }
             fraction = min(1, Double(done) / Double(total))
             detail = Texts.packages(min(done + 1, total), total)
+        case "@@rosetta":
+            detail = Texts.rosetta
         case "@@again":
             startedOver = true
         case "@@no-compilers":

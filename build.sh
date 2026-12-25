@@ -26,7 +26,7 @@ rm -rf "${OUT:?}"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 
 echo "==> Compiling"
-swiftc -O -swift-version 5 -target arm64-apple-macos27.0 -framework AppKit -framework SwiftUI \
+swiftc -O -swift-version 5 -target arm64-apple-macos15.0 -framework AppKit -framework SwiftUI \
   -o "$APP/Contents/MacOS/$NAME" app/Sources/*.swift
 swiftc -O -swift-version 5 -framework AppKit -o "$OUT/art" tools/art.swift
 
