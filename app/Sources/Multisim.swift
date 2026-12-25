@@ -143,6 +143,11 @@ final class Multisim {
         // The faster way to synchronize. Only the arm64 Wine uses it by itself.
         environment["WINEMSYNC"] = "1"
         environment["LC_ALL"] = "en_US.UTF-8"
+        // The x86_64 Wine calls itself "wine" in the Dock without this, see wine-name.c.
+        let name = home.appendingPathComponent(".multisim-wine/wine-name.dylib")
+        if wine.path.contains("x86_64"), FileManager.default.fileExists(atPath: name.path) {
+            environment["DYLD_INSERT_LIBRARIES"] = name.path
+        }
         if hasFixes {
             environment["APPDOMAIN_MANAGER_ASM"] = "MultisimFixes, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"
             environment["APPDOMAIN_MANAGER_TYPE"] = "MultisimFixes"

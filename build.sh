@@ -4,7 +4,7 @@
 # Copyright (C) 2026  the Multisim 14.2 for Mac contributors
 # GNU General Public License, version 3 or later. See the LICENSE file.
 #
-# Needs a Mac with Apple silicon, macOS 27 and Apple's Command Line Tools
+# Needs a Mac with Apple silicon, macOS 15 or later and Apple's Command Line Tools
 # (xcode-select --install). Everything it makes goes into the build folder.
 #
 #   ./build.sh
@@ -28,6 +28,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 echo "==> Compiling"
 swiftc -O -swift-version 5 -target arm64-apple-macos15.0 -framework AppKit -framework SwiftUI \
   -o "$APP/Contents/MacOS/$NAME" app/Sources/*.swift
+clang -Wall -arch x86_64 -mmacosx-version-min=15.0 -O2 -dynamiclib -framework CoreFoundation \
+  -o "$APP/Contents/Resources/wine-name.dylib" app/Sources/wine-name.c
 swiftc -O -swift-version 5 -framework AppKit -o "$OUT/art" tools/art.swift
 
 echo "==> Drawing the icon and the background"
@@ -42,11 +44,13 @@ cp app/Resources/setup.sh app/Resources/standin-font.pl app/Resources/hitech.cs 
 cp LICENSE NOTICE.md "$APP/Contents/Resources/licenses/"
 chmod 755 "$APP/Contents/Resources/setup.sh"
 xattr -cr "$APP"
-if [[ "$SIGN_AS" == - ]]; then
-  codesign --force --sign - "$APP"
-else
-  codesign --force --options runtime --timestamp --sign "$SIGN_AS" "$APP"
-fi
+for part in "$APP/Contents/Resources/wine-name.dylib" "$APP"; do
+  if [[ "$SIGN_AS" == - ]]; then
+    codesign --force --sign - "$part"
+  else
+    codesign --force --options runtime --timestamp --sign "$SIGN_AS" "$part"
+  fi
+done
 codesign --verify --strict "$APP"
 
 echo "==> Making the disk image"

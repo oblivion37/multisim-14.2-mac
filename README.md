@@ -7,7 +7,7 @@
 NI Multisim 14.2 on Macs with Apple silicon.<br>
 The last version with the 8051, 8052 and PIC microcontrollers.
 
-<img src="https://img.shields.io/badge/macOS-27_or_newer-2F8F95?logo=apple&logoColor=white" alt="macOS 27 or newer"> <img src="https://img.shields.io/badge/chip-M1_or_newer-2F8F95" alt="M1 or newer"> <img src="https://img.shields.io/badge/licence-GPL_v3-2F8F95" alt="GPL v3">
+<img src="https://img.shields.io/badge/macOS-15_or_newer-2F8F95?logo=apple&logoColor=white" alt="macOS 15 or newer"> <img src="https://img.shields.io/badge/chip-M1_or_newer-2F8F95" alt="M1 or newer"> <img src="https://img.shields.io/badge/licence-GPL_v3-2F8F95" alt="GPL v3">
 
 <a href="https://github.com/oblivion37/multisim-14.2-mac/releases/latest/download/Multisim-14.2-for-Mac.dmg"><img src="docs/download.svg" width="300" alt="Download for Mac"></a>
 
@@ -22,7 +22,7 @@ The last version with the 8051, 8052 and PIC microcontrollers.
 
 | Mac | macOS | Free space |
 | :-: | :-: | :-: |
-| M1 or newer, Intel Macs don't work | 27 or newer | 16 GB |
+| M1 or newer, Intel Macs don't work | 15 or newer | 18 GB |
 
 ## Install
 
@@ -111,7 +111,7 @@ Multisim 14.2 has [security holes](https://www.ni.com/en/support/security/availa
 
 ## How it works
 
-Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
+Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26 this needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
 
 To build the app yourself, install Apple's Command Line Tools (`xcode-select --install`) and run:
 

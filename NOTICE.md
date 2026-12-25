@@ -20,9 +20,9 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 `app/Resources/setup.sh` is based on the original `install.sh`:
 
 - installs Multisim 14.2 Education Edition instead of 14.3
-- only supports Macs with Apple silicon and macOS 27 or later; the Linux and Intel Mac parts were removed
+- only supports Macs with Apple silicon and macOS 15 or later; the Linux and Intel Mac parts were removed
 - needs no Homebrew, Terminal, Python, git, Winetricks or cabextract to be installed first
-- downloads and sets up Wine itself
+- downloads and sets up Wine itself: the arm64 build on macOS 27, the x86_64 build and, if it is missing, Apple's Rosetta on macOS 15 and 26
 - downloads over several connections, replaces slow ones and continues interrupted downloads
 - checks the size and SHA-256 checksum of every download, and Wine's code signature
 - reads NI's disc without mounting it, because its files are marked as unreadable
@@ -56,6 +56,7 @@ the address in `setup.sh` and has its own licence:
 | NI Multisim 14.2 Education Edition, with the HI-TECH C compilers | ni.com | [NI](https://www.ni.com/en/about-ni/legal/software-license-agreement.html), Microchip and HI-TECH |
 | .NET Framework 4 and 4.8 | microsoft.com | [Microsoft](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) |
 | Jet 4.0 Service Pack 8 | archive.org (originally microsoft.com) | Microsoft |
+| Rosetta, only on macOS 15 and 26 and if it is missing | Apple, through macOS | [Apple](https://www.apple.com/legal/sla/) |
 | MetalSharp Wine 17.0 | github.com | [AGPL-3.0, LGPL-2.1 and others](https://github.com/metalsharp/MetalSharp-Wine/blob/v17.0/docs/LICENSES.md) |
 
 The stand-in fonts are made on your Mac from Wine's own Tahoma (LGPL-2.1 or later).

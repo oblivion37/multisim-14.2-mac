@@ -61,7 +61,6 @@ if [[ "$WINE_KIND" == arm64 ]]; then
   NEEDED_GB=16
 else
   WINE_APP=MetalSharp-Wine-x86_64.app
-  WINE_NAMES=Contents/Resources/en.lproj
   WINE_ZIP=wine-x86_64.zip
   WINE_DOWNLOAD="1646501974|90d4d326346b6c9e8c1d094860b0e2b20d32c6ca48a918bf9761c71550833801|4|https://github.com/metalsharp/MetalSharp-Wine/releases/download/v17.0/MetalSharp-Wine-17.0-x86_64.zip"
   NEEDED_GB=18
@@ -219,7 +218,7 @@ remove() {
 wine_is_ok() { # app bundle: right version, untouched, signed by its developer
   [[ -x "$1/Contents/MacOS/wine" ]] || return 1
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist" 2>/dev/null)" == "$WINE_VERSION" ]] || return 1
-  remove "$1/$WINE_NAMES" # the one thing that is added to it, see name_wine
+  [[ "$WINE_KIND" != arm64 ]] || remove "$1/$WINE_NAMES" # the one thing that is added to it, see name_wine
   run codesign --verify --deep --strict \
     -R="anchor apple generic and certificate leaf[subject.OU] = \"$WINE_TEAM\"" "$1"
 }
@@ -227,10 +226,16 @@ wine_is_ok() { # app bundle: right version, untouched, signed by its developer
 # The Dock shows Multisim under the name of the app inside Wine that runs it,
 # "MetalSharp Wine". That name is signed, and macOS does not start the app if it
 # is changed. A translation of the name is not checked and does the same.
+# The x86_64 Wine has no such app, and a library that the app loads into it sets the
+# name, see wine-name.c. This copy is without the mark for downloaded files, so
+# macOS does not ask about it.
 name_wine() {
-  mkdir -p "$1/$WINE_NAMES" &&
-    printf '"%s" = "Multisim 14.2";\n' CFBundleName CFBundleDisplayName >"$1/$WINE_NAMES/InfoPlist.strings" ||
-    log "warning: the Dock will say MetalSharp Wine"
+  if [[ "$WINE_KIND" == arm64 ]]; then
+    mkdir -p "$1/$WINE_NAMES" &&
+      printf '"%s" = "Multisim 14.2";\n' CFBundleName CFBundleDisplayName >"$1/$WINE_NAMES/InfoPlist.strings"
+  else
+    cat "$HERE/wine-name.dylib" >"$WINE_HOME/wine-name.dylib"
+  fi || log "warning: the Dock will not say Multisim"
 }
 
 use_wine() {
@@ -535,8 +540,8 @@ install_multisim() {
   done
 
   unpack_nipkg "$disc/bin/ni-package-manager-packages/ni-package-manager.nipkg" "$tool" || fail disc "package manager"
-  # nipm.cab is the first of a set, so cabextract complains about the next one.
-  run "$WINE_BIN/cabextract" -d "$tool" -F nipkgexe.NIPKG "$tool/nipm.cab"
+  # nipm.cab is the first of a set, so tar may complain about the next one.
+  run tar -C "$tool" -xf "$tool/nipm.cab" nipkgexe.NIPKG
   mv "$tool/nipkgexe.NIPKG" "$tool/nipkg.exe" && cp "$disc/bin/nipkgclient.dll" "$tool/" || fail disc "nipkg.exe"
 
   disc_win="$(wine_path "$disc")"
@@ -601,9 +606,8 @@ install_database() {
   local dao="$PREFIX/drive_c/Program Files (x86)/Common Files/Microsoft Shared/DAO"
   remove "$jet"
   mkdir -p "$jet" "$dao"
-  run "$WINE_BIN/cabextract" -d "$jet" "$CACHE/jet40.exe" &&
-    run "$WINE_BIN/cabextract" -d "$jet" "$jet/jetsetup.exe" &&
-    run "$WINE_BIN/cabextract" -d "$jet" "$jet/jetsetup.cab" || fail database "unpacking"
+  run tar -C "$jet" -xf "$CACHE/jet40.exe" && run tar -C "$jet" -xf "$jet/jetsetup.exe" &&
+    run tar -C "$jet" -xf "$jet/jetsetup.cab" || fail database "unpacking"
   for dll in msjet40 msjter40 msrd2x40 msrd3x40 msrepl40 mswstr10 mswdat10 msjint40 \
     msexch40 msexcl40 msltus40 mspbde40 mstext40 msxbde40 msjtes40 expsrv vbajet32 \
     odbcji32 odbcjt32 oddbse32 odexl32 odfox32 odpdx32 odtext32 dao360; do
