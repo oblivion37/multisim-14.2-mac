@@ -253,6 +253,9 @@ use_wine() {
   # The x86_64 Wine leaves its faster synchronization (WINEMSYNC) off. With it, NI's
   # installer stood still for a minute each time, for no reason.
   export WINEPREFIX="$PREFIX" WINEDEBUG=fixme-all FEX_X87REDUCEDPRECISION=0
+  # Wine's driver for game controllers also opens some mice and keyboards. macOS would
+  # then ask whether Multisim may receive keystrokes. It needs neither.
+  export WINEDLLOVERRIDES=winebus.sys=d
   # Only for Wine: with System Integrity Protection off, macOS's own tools would try
   # to load it too, and stop because it is not made for them.
   WINE_RUN=("$WINE")
@@ -465,7 +468,7 @@ make_prefix() {
   fi
   mkdir -p "$PREFIX" && touch "$PREFIX/.setup-unfinished" || fail disk "cannot create $PREFIX"
   # .NET replaces Wine Mono, so do not set Mono up first.
-  WINEDLLOVERRIDES=mscoree=d wine wineboot || fail wine "wineboot"
+  WINEDLLOVERRIDES="$WINEDLLOVERRIDES;mscoree=d" wine wineboot || fail wine "wineboot"
   wait_wine
   [[ -f "$PREFIX/system.reg" ]] || fail wine "no Windows environment was created"
   drop_screenshots
@@ -484,7 +487,7 @@ install_gecko() {
 # in a question that nobody expects and that Multisim would wait behind, so leave .NET
 # out of it.
 refresh_prefix() {
-  WINEDLLOVERRIDES=mscoree=d wine wineboot --init && wait_wine || fail wine "update"
+  WINEDLLOVERRIDES="$WINEDLLOVERRIDES;mscoree=d" wine wineboot --init && wait_wine || fail wine "update"
 }
 
 # When a program crashes, Wine shows a technical message and a console window.
@@ -523,7 +526,7 @@ install_dotnet() {
 microsoft_setup() { # step, file, options
   local step=$1 file=$2 code
   shift 2
-  WINEDLLOVERRIDES=fusion=b wine "$CACHE/$file" "$@"
+  WINEDLLOVERRIDES="$WINEDLLOVERRIDES;fusion=b" wine "$CACHE/$file" "$@"
   code=$?
   # Cut to eight bits: 194 and 105 are "restart needed" (3010 and 1641), 102 is
   # "a newer version is there already" (1638).
@@ -720,17 +723,27 @@ compilers() {
   echo "@@done"
 }
 
-# In the same order as the app. When macOS is updated, the x86_64 one stays in use on
-# macOS 27, but macOS 28 has no Rosetta for it any more.
+# In the same order as the app, and only its own copies: any other Wine would first
+# bring the Windows environment up to date, see refresh_prefix. When macOS is updated,
+# the x86_64 one stays in use on macOS 27, but macOS 28 has no Rosetta for it any more.
 find_wine() {
   local app apps=()
-  [[ "$WINE_KIND" != arm64 ]] || apps=("$WINE_HOME/$WINE_APP" "/Applications/$WINE_APP")
-  ((${MACOS%%.*} >= 28)) || apps+=("$WINE_HOME/MetalSharp-Wine-x86_64.app")
+  [[ "$WINE_KIND" != arm64 ]] || apps=("$WINE_APP")
+  ((${MACOS%%.*} >= 28)) || apps+=(MetalSharp-Wine-x86_64.app)
   for app in ${apps[@]+"${apps[@]}"}; do
-    if [[ -x "$app/Contents/MacOS/wine" ]]; then
-      use_wine "$app"
+    if [[ -x "$WINE_HOME/$app/Contents/MacOS/wine" ]]; then
+      use_wine "$WINE_HOME/$app"
       return 0
     fi
+  done
+  return 1
+}
+
+# Whether this Mac has another Wine, for other programs.
+other_wine() {
+  local app
+  for app in {,"$HOME"}/Applications/{*[Ww]ine*,CrossOver}.app {/opt/homebrew,/usr/local}/bin/wine; do
+    [[ ! -e "$app" ]] || return 0
   done
   return 1
 }
@@ -823,8 +836,7 @@ uninstall() {
   remove "$cache$APP_ID" "$HOME/Library/Caches/$APP_ID" "$HOME/Library/HTTPStorages/$APP_ID" \
     "$HOME/Library/Preferences/$APP_ID.plist" "$HOME/Library/Saved Application State/$APP_ID.savedState"
   # Wine's own, unless there is another Wine that uses them too.
-  ls -d /Applications/*[Ww]ine*.app /Applications/CrossOver.app /opt/homebrew/bin/wine /usr/local/bin/wine >/dev/null 2>&1 ||
-    remove "${cache}com.metalsharp.wine" "${cache}org.winehq.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
+  other_wine || remove "${cache}com.metalsharp.wine" "${cache}org.winehq.wine" "${cache}mullion" "$HOME/Library/Logs/WineMetalGL"
   # FEX leaves these behind. rmdir only takes them if they are empty.
   rmdir "$HOME/.config/fex-emu/AppConfig" "$HOME/.config/fex-emu" "$HOME/.config" 2>/dev/null
   rm -f -- "${LOG:?}" "${RUN_LOG:?}" "${REPORT:?}"

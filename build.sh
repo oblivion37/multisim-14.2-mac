@@ -28,7 +28,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 echo "==> Compiling"
 swiftc -O -swift-version 5 -target arm64-apple-macos15.0 -framework AppKit -framework SwiftUI \
   -o "$APP/Contents/MacOS/$NAME" app/Sources/*.swift
-clang -Wall -arch x86_64 -mmacosx-version-min=15.0 -O2 -dynamiclib -framework CoreFoundation -framework VideoToolbox \
+# Without a name of its own, a library contains the path it was made at.
+clang -Wall -arch x86_64 -mmacosx-version-min=15.0 -O2 -dynamiclib -install_name @rpath/wine-fixes.dylib \
+  -framework CoreFoundation -framework VideoToolbox \
   -o "$APP/Contents/Resources/wine-fixes.dylib" app/Sources/wine-fixes.c
 swiftc -O -swift-version 5 -framework AppKit -o "$OUT/art" tools/art.swift
 
@@ -66,6 +68,10 @@ ln -s /Applications "$MOUNT/Applications"
 mkdir "$MOUNT/.background"
 cp "$OUT/background.png" "$MOUNT/.background/background.png"
 python3 tools/window_layout.py "$MOUNT" "$MOUNT/.background/background.png"
+if LC_ALL=C grep -raFl -- "$HOME/" "$MOUNT" 2>/dev/null; then
+  echo "error: these files would show other people the path of your home folder" >&2
+  exit 1
+fi
 sync
 hdiutil detach -quiet "$MOUNT"
 hdiutil convert -quiet "$WORK/working.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"

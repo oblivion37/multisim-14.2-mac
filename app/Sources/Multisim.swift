@@ -31,16 +31,15 @@ final class Multisim {
         FileManager.default.fileExists(atPath: "/Library/Apple/usr/libexec/oah/libRosettaRuntime")
     }
 
-    /// This app keeps its own copy of Wine. One in Applications comes from
-    /// installing with a script instead. When macOS is updated, the x86_64 one stays
-    /// in use on macOS 27. macOS 28 has no Rosetta for it any more, so there the app
-    /// offers to install the arm64 one.
+    /// This app keeps its own copy of Wine and uses no other: Multisim would hang at
+    /// the start. When macOS is updated, the x86_64 one stays in use on macOS 27.
+    /// macOS 28 has no Rosetta for it any more, so there the app offers to install the
+    /// arm64 one.
     private static var wine: URL? {
-        let own = home.appendingPathComponent(".multisim-wine")
-        var apps: [URL] = []
-        if !usesRosetta { apps += [own.appendingPathComponent("MetalSharp-Wine.app"), URL(fileURLWithPath: "/Applications/MetalSharp-Wine.app")] }
-        if macOS < 28 { apps.append(own.appendingPathComponent("MetalSharp-Wine-x86_64.app")) }
-        return apps.map { $0.appendingPathComponent("Contents/MacOS/wine") }
+        var apps: [String] = []
+        if !usesRosetta { apps.append("MetalSharp-Wine.app") }
+        if macOS < 28 { apps.append("MetalSharp-Wine-x86_64.app") }
+        return apps.map { home.appendingPathComponent(".multisim-wine/\($0)/Contents/MacOS/wine") }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
@@ -159,6 +158,9 @@ final class Multisim {
         environment["HOME"] = home.path
         environment["WINEPREFIX"] = prefix.path
         environment["WINEDEBUG"] = "fixme-all" // errors only
+        // Wine's driver for game controllers also opens some mice and keyboards. macOS
+        // would then ask whether Multisim may receive keystrokes. It needs neither.
+        environment["WINEDLLOVERRIDES"] = "winebus.sys=d"
         // Multisim calculates with x87 instructions. FEX rounds those to 64 bits
         // in 32-bit programs unless it is told not to.
         environment["FEX_X87REDUCEDPRECISION"] = "0"

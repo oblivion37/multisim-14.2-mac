@@ -34,6 +34,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - installs Wine's web engine on macOS 15 and 26, where Wine does not bring it along
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
+- leaves out Wine's driver for game controllers, which made macOS ask whether Multisim may receive keystrokes
 - corrects what Wine gets wrong about Multisim's windows and menus, with `multisim-fixes.cs`
 - keeps NI's licence check from searching the local network for licence dongles, which cannot be used here and made every start six seconds longer
 - ends the part of .NET's setup that sometimes never quits, and starts over by itself if a Windows installer hangs
