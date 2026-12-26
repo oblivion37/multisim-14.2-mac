@@ -685,9 +685,9 @@ picc-9_82-win.exe|PICC|9.82/bin/picc.exe"
   ((missing == 0))
 }
 
-# multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows. Without
-# it everything still works, only not as well. Its source goes next to it last, and
-# tells the app which version is installed. If this fails, the next start tries again.
+# multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows, and keeps
+# circuits from standing still on slower Macs. Its source goes next to it last, and tells
+# the app which version is installed. If this fails, the next start tries again.
 install_fixes() {
   local folder="$PREFIX/drive_c/$SUITE" temp="$PREFIX/drive_c/windows/temp"
   # Without this, only a black frame moves when a window inside Multisim is dragged.

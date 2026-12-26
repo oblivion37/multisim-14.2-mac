@@ -1,4 +1,4 @@
-// Multisim 14.2 for Mac: corrects what goes wrong with Multisim's windows in Wine
+// Multisim 14.2 for Mac: corrects what goes wrong with Multisim in Wine
 //
 // Copyright (C) 2026  the Multisim 14.2 for Mac contributors
 // GNU General Public License, version 3 or later. See the LICENSE file.
@@ -19,20 +19,32 @@ public sealed class MultisimFixes : AppDomainManager
     const int WH_CBT = 5, HCBT_CREATEWND = 3, HCBT_ACTIVATE = 5;
     const int GWL_WNDPROC = -4, GWL_ID = -12, GWL_STYLE = -16, WS_CHILD = 0x40000000;
     const uint WM_PAINT = 0x0F, WM_ERASEBKGND = 0x14, WM_NCDESTROY = 0x82, WM_NCCALCSIZE = 0x83;
-    const uint WM_CTLCOLORDLG = 0x136, WM_PRINT = 0x317;
+    const uint WM_CTLCOLORDLG = 0x136, WM_PRINT = 0x317, WM_IDLEUPDATECMDUI = 0x363;
     const int PRF_NONCLIENT = 2, PRF_CLIENT = 4;
     const uint RDW_VALIDATE = 0x08, RDW_NOCHILDREN = 0x40;
     const uint GW_HWNDNEXT = 2, GW_CHILD = 5;
     const int COLOR_BTNFACE = 15, RGN_OR = 2, NULLREGION = 1;
-    const uint OBJ_MEMDC = 10;
+    const uint OBJ_MEMDC = 10, PAGE_READWRITE = 4;
 
-    // Both are called from outside .NET, which does not count as using them.
+    // These are called from outside .NET, which does not count as using them.
     static readonly HookProc hookProc = OnHook;
     static readonly WindowProc dialogProc = OnDialogMessage;
+    static readonly UpdateProc updateProc = OnUpdate;
+    static readonly IdleProc idleProc = OnIdle;
+    static readonly TimerProc wakeProc = OnWake;
 
     static readonly Dictionary<IntPtr, IntPtr> dialogs = new Dictionary<IntPtr, IntPtr>(); // window, its own procedure
     static IntPtr hook, menuShadows, menuAnimation;
     static bool ready;
+
+    // MFC's own functions, and for each place where one was replaced: its address
+    static UpdateProc updateAll;
+    static IdleProc idle;
+    static readonly Dictionary<IntPtr, IntPtr> replaced = new Dictionary<IntPtr, IntPtr>();
+    static readonly Dictionary<IntPtr, int> nextUpdate = new Dictionary<IntPtr, int>(); // window, not before
+    static bool circuitRan;
+    static int circuitTime;
+    static IntPtr wake;
 
     public override void InitializeNewDomain(AppDomainSetup setup)
     {
@@ -63,6 +75,8 @@ public sealed class MultisimFixes : AppDomainManager
     static void Stop()
     {
         UnhookWindowsHookEx(hook);
+        foreach (KeyValuePair<IntPtr, IntPtr> place in replaced) Write(place.Key, place.Value);
+        if (wake != IntPtr.Zero) KillTimer(IntPtr.Zero, wake);
         foreach (KeyValuePair<IntPtr, IntPtr> dialog in new Dictionary<IntPtr, IntPtr>(dialogs))
             SetWindowLong(dialog.Key, GWL_WNDPROC, dialog.Value);
     }
@@ -72,6 +86,7 @@ public sealed class MultisimFixes : AppDomainManager
         if (code == HCBT_CREATEWND)
         {
             KeepMenusPlain();
+            LimitUpdates();
             if (ClassOf(window) == "#32770") // a dialog
                 dialogs[window] = SetWindowLong(window, GWL_WNDPROC, Marshal.GetFunctionPointerForDelegate(dialogProc));
         }
@@ -125,6 +140,84 @@ public sealed class MultisimFixes : AppDomainManager
                 break;
         }
         return CallWindowProc(own, window, message, w, l);
+    }
+
+    // A circuit that stands still on slower Macs. While it runs, Multisim updates all of its
+    // buttons and windows as soon as 20 ms have passed since the last update began, and once
+    // more for every new time in the status bar. In Wine an update means hundreds of questions
+    // to another process. If that takes longer than 20 ms, the next one is due at once and
+    // nothing is left for the circuit. A few updates a second are enough.
+    static void LimitUpdates()
+    {
+        IntPtr mfc = GetModuleHandle("mfc140u.dll"), tools = GetModuleHandle("SHARUTIL.dll");
+        if (updateAll != null || mfc == IntPtr.Zero || tools == IntPtr.Zero) return;
+        IntPtr update = GetProcAddress(mfc, (IntPtr)13106); // CWnd::SendMessageToDescendants
+        IntPtr doIdle = GetProcAddress(mfc, (IntPtr)10433); // CWinApp::OnIdle
+        updateAll = (UpdateProc)Marshal.GetDelegateForFunctionPointer(update, typeof(UpdateProc));
+        idle = (IdleProc)Marshal.GetDelegateForFunctionPointer(doIdle, typeof(IdleProc));
+        // The second only makes sense with the first, which notices that a circuit runs.
+        if (Replace(tools, 13106, update, updateProc)) Replace(GetModuleHandle(null), 10433, doIdle, idleProc);
+    }
+
+    // A program file has a table with the addresses of the functions it uses from MFC, where
+    // they only have numbers. This finds one of them and puts another function in its place.
+    static bool Replace(IntPtr file, int number, IntPtr address, Delegate other)
+    {
+        int entry = Marshal.ReadInt32(file, Marshal.ReadInt32(file, 0x3C) + 0x80); // the import table
+        for (int name; (name = Marshal.ReadInt32(file, entry + 12)) != 0; entry += 20)
+        {
+            if (!"mfc140u.dll".Equals(Marshal.PtrToStringAnsi(file + name), StringComparison.OrdinalIgnoreCase)) continue;
+            int numbers = Marshal.ReadInt32(file, entry), places = Marshal.ReadInt32(file, entry + 16);
+            for (int at = 0, found; (found = Marshal.ReadInt32(file, numbers + at)) != 0; at += 4)
+            {
+                IntPtr place = file + places + at;
+                if (found != (int.MinValue | number) || Marshal.ReadIntPtr(place) != address) continue;
+                replaced[place] = address;
+                Write(place, Marshal.GetFunctionPointerForDelegate(other));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void Write(IntPtr place, IntPtr address)
+    {
+        uint before;
+        if (!VirtualProtect(place, (IntPtr)IntPtr.Size, PAGE_READWRITE, out before)) return;
+        Marshal.WriteIntPtr(place, address);
+        VirtualProtect(place, (IntPtr)IntPtr.Size, before, out before);
+    }
+
+    static void OnUpdate(IntPtr window, uint message, IntPtr w, IntPtr l, int deep, int known)
+    {
+        int next;
+        if (message == WM_IDLEUPDATECMDUI) // SHARUTIL.dll only sends this one while a circuit runs
+        {
+            circuitRan = true;
+            circuitTime = Environment.TickCount;
+            if (nextUpdate.TryGetValue(window, out next) && next - circuitTime > 0) return;
+        }
+        updateAll(window, message, w, l, deep, known);
+        if (message != WM_IDLEUPDATECMDUI) return;
+        int end = Environment.TickCount;
+        nextUpdate[window] = end + Math.Max(200, 5 * (end - circuitTime));
+        circuitTime = end;
+    }
+
+    // Multisim calls this itself for every new time in the status bar. The update above shows
+    // it as well. The timer is for the end of the circuit: with it, the next idle time comes
+    // even if nobody touches the mouse.
+    static int OnIdle(IntPtr app, int count)
+    {
+        if (!circuitRan || Environment.TickCount - circuitTime > 300) return idle(app, count);
+        if (wake == IntPtr.Zero) wake = SetTimer(IntPtr.Zero, IntPtr.Zero, 300, wakeProc);
+        return 0;
+    }
+
+    static void OnWake(IntPtr window, uint message, IntPtr id, uint time)
+    {
+        KillTimer(IntPtr.Zero, id);
+        wake = IntPtr.Zero;
     }
 
     // Black edges, and a black flash when a menu opens: a menu's shadow and its
@@ -211,12 +304,19 @@ public sealed class MultisimFixes : AppDomainManager
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
     delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
     delegate IntPtr WindowProc(IntPtr window, uint message, IntPtr w, IntPtr l);
+    delegate void UpdateProc(IntPtr window, uint message, IntPtr w, IntPtr l, int deep, int known);
+    [UnmanagedFunctionPointer(CallingConvention.ThisCall)] delegate int IdleProc(IntPtr app, int count);
+    delegate void TimerProc(IntPtr window, uint message, IntPtr id, uint time);
 
     [DllImport("kernel32")] static extern uint GetCurrentThreadId();
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
     [DllImport("kernel32", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr library, string name);
+    [DllImport("kernel32")] static extern IntPtr GetProcAddress(IntPtr library, IntPtr number);
+    [DllImport("kernel32")] static extern bool VirtualProtect(IntPtr place, IntPtr size, uint protection, out uint before);
     [DllImport("user32")] static extern IntPtr SetWindowsHookEx(int kind, HookProc hook, IntPtr library, uint thread);
     [DllImport("user32")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32")] static extern IntPtr SetTimer(IntPtr window, IntPtr id, uint after, TimerProc call);
+    [DllImport("user32")] static extern bool KillTimer(IntPtr window, IntPtr id);
     [DllImport("user32")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
     [DllImport("user32", EntryPoint = "GetWindowLongW")] static extern IntPtr GetWindowLong(IntPtr window, int index);
     [DllImport("user32", EntryPoint = "SetWindowLongW")] static extern IntPtr SetWindowLong(IntPtr window, int index, IntPtr value);

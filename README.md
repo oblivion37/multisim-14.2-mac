@@ -111,7 +111,7 @@ Multisim 14.2 has [security holes](https://www.ni.com/en/support/security/availa
 
 ## How it works
 
-Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
+Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly and speeds up simulations. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
 
 To build the app yourself, install Apple's Command Line Tools (`xcode-select --install`) and run:
 

@@ -72,8 +72,8 @@ final class Multisim {
         }
     }
 
-    /// Corrects what Wine gets wrong about Multisim's windows. setup.sh makes it
-    /// from multisim-fixes.cs, and puts that next to it.
+    /// Corrects what Wine gets wrong about Multisim's windows, and speeds up circuits.
+    /// setup.sh makes it from multisim-fixes.cs, and puts that next to it.
     private static let fixes = program.deletingLastPathComponent().appendingPathComponent("MultisimFixes.dll")
     static var hasFixes: Bool { FileManager.default.fileExists(atPath: fixes.path) }
 

@@ -36,6 +36,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - turns off the network services that NI installs for lab hardware
 - leaves out Wine's driver for game controllers, which made macOS ask whether Multisim may receive keystrokes
 - corrects what Wine gets wrong about Multisim's windows and menus, with `multisim-fixes.cs`
+- has Multisim update its buttons and windows only a few times a second while a circuit runs, also with `multisim-fixes.cs`; in Wine these updates took so long that slower Macs had no time left for the circuit
 - keeps NI's licence check from searching the local network for licence dongles, which cannot be used here and made every start six seconds longer
 - ends the part of .NET's setup that sometimes never quits, and starts over by itself if a Windows installer hangs
 - has Wine write down where a crash happened, for the app's report
