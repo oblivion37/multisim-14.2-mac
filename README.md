@@ -52,7 +52,7 @@ macOS blocks the app the first time, because it isn't signed with a paid Apple d
 
 **3. Install Multisim**
 
-Accept the licence terms and click Install. The app downloads Multisim and sets it up. This takes 10 to 20 minutes plus the download. Then click Open Multisim.
+Accept the licence terms and click Install. The app downloads Multisim and sets it up. This takes 10 to 20 minutes plus the download. Then click Open Multisim. On macOS 15 and 26, macOS may ask for your password once to install Apple's Rosetta.
 
 </td>
 <td><img src="docs/step-3.png" alt="The setup window"></td>
@@ -85,7 +85,7 @@ Close Multisim, [download the new version](https://github.com/oblivion37/multisi
 1. Close Multisim, hold the Option key (⌥) and open Multisim 14.2 from Applications.
 2. Click Uninstall.
 
-This removes Multisim, everything it installed and the app itself. Only your circuits in Documents stay.
+This removes Multisim, everything it installed and the app itself. Your circuits in Documents stay. So does Apple's Rosetta, because other programs may use it.
 
 </td>
 <td><img src="docs/uninstall.png" alt="The window with the Uninstall button"></td>
@@ -107,7 +107,7 @@ Multisim 14.2 has [security holes](https://www.ni.com/en/support/security/availa
 
 ## How it works
 
-Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly and speeds up simulations. It also raises the tolerance ABSTOL from 1e-12 to 1e-10 for interactive simulations if the circuit doesn't have its own value, because circuits with several LEDs can freeze otherwise. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
+Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly and speeds up simulations. It also raises the tolerance ABSTOL from 1e-12 to 1e-10 for interactive simulations if the circuit doesn't have its own value, because circuits with several LEDs can freeze otherwise. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
 
 To build the app yourself, install Apple's Command Line Tools (`xcode-select --install`) and run:
 

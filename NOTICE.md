@@ -43,7 +43,7 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - keeps NI's licence check from searching the local network for licence dongles, which cannot be used here and made every start six seconds longer
 - ends the part of .NET's setup that sometimes never quits, and starts over by itself if a Windows installer hangs
 - has Wine write down where a crash happened, for the app's report
-- can uninstall everything it installed, and deletes nothing else
+- can uninstall everything it installed except Rosetta, which other programs may use, and deletes nothing else
 - reports its progress to the app
 
 Removed from the original: the scripts for Multisim 14.0, including a download of a
