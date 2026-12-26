@@ -35,8 +35,11 @@ All changes were made in December 2026 by the Multisim 14.2 for Mac contributors
 - installs the HI-TECH C compilers without anyone having to click through their setup
 - turns off the network services that NI installs for lab hardware
 - leaves out Wine's driver for game controllers, which made macOS ask whether Multisim may receive keystrokes
+- keeps Cmd+click from locking the mouse inside a window, which this Wine does for games
 - corrects what Wine gets wrong about Multisim's windows and menus, with `multisim-fixes.cs`
-- has Multisim update its buttons and windows only a few times a second while a circuit runs, also with `multisim-fixes.cs`; in Wine these updates took so long that slower Macs had no time left for the circuit
+- has Multisim update its buttons and windows only a few times a second while a circuit runs, also with `multisim-fixes.cs`; in Wine these updates took so long that no time was left for the circuit
+- has Multisim's circuit engine calculate with the math functions that .NET brings along, also with `multisim-fixes.cs`; Wine's own are slow, especially with Rosetta
+- sets the engine's tolerance ABSTOL to 1e-10 instead of 1e-12 for interactive simulations of circuits without their own value, also with `multisim-fixes.cs`; otherwise a circuit with several LEDs can freeze when a switch is flipped
 - keeps NI's licence check from searching the local network for licence dongles, which cannot be used here and made every start six seconds longer
 - ends the part of .NET's setup that sometimes never quits, and starts over by itself if a Windows installer hangs
 - has Wine write down where a crash happened, for the app's report

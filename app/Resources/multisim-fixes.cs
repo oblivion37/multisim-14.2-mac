@@ -32,17 +32,18 @@ public sealed class MultisimFixes : AppDomainManager
     static readonly UpdateProc updateProc = OnUpdate;
     static readonly IdleProc idleProc = OnIdle;
     static readonly TimerProc wakeProc = OnWake;
+    static readonly CommandProc commandProc = OnCommand;
 
     static readonly Dictionary<IntPtr, IntPtr> dialogs = new Dictionary<IntPtr, IntPtr>(); // window, its own procedure
     static IntPtr hook, menuShadows, menuAnimation;
     static bool ready;
 
-    // MFC's own functions, and for each place where one was replaced: its address
-    static UpdateProc updateAll;
+    static UpdateProc updateAll; // these three are MFC's and NI's own
     static IdleProc idle;
-    static readonly Dictionary<IntPtr, IntPtr> replaced = new Dictionary<IntPtr, IntPtr>();
+    static CommandProc send;
+    static readonly Dictionary<IntPtr, IntPtr> replaced = new Dictionary<IntPtr, IntPtr>(); // place, what was there
     static readonly Dictionary<IntPtr, int> nextUpdate = new Dictionary<IntPtr, int>(); // window, not before
-    static bool circuitRan;
+    static bool circuitRan, mathReplaced, toleranceSet;
     static int circuitTime;
     static IntPtr wake;
 
@@ -87,6 +88,8 @@ public sealed class MultisimFixes : AppDomainManager
         {
             KeepMenusPlain();
             LimitUpdates();
+            UseFastMath();
+            KeepLedsFromFreezing();
             if (ClassOf(window) == "#32770") // a dialog
                 dialogs[window] = SetWindowLong(window, GWL_WNDPROC, Marshal.GetFunctionPointerForDelegate(dialogProc));
         }
@@ -142,42 +145,99 @@ public sealed class MultisimFixes : AppDomainManager
         return CallWindowProc(own, window, message, w, l);
     }
 
-    // A circuit that stands still on slower Macs. While it runs, Multisim updates all of its
+    // A circuit that slows down or stands still. While it runs, Multisim updates all of its
     // buttons and windows as soon as 20 ms have passed since the last update began, and once
     // more for every new time in the status bar. In Wine an update means hundreds of questions
     // to another process. If that takes longer than 20 ms, the next one is due at once and
     // nothing is left for the circuit. A few updates a second are enough.
     static void LimitUpdates()
     {
-        IntPtr mfc = GetModuleHandle("mfc140u.dll"), tools = GetModuleHandle("SHARUTIL.dll");
-        if (updateAll != null || mfc == IntPtr.Zero || tools == IntPtr.Zero) return;
-        IntPtr update = GetProcAddress(mfc, (IntPtr)13106); // CWnd::SendMessageToDescendants
-        IntPtr doIdle = GetProcAddress(mfc, (IntPtr)10433); // CWinApp::OnIdle
-        updateAll = (UpdateProc)Marshal.GetDelegateForFunctionPointer(update, typeof(UpdateProc));
-        idle = (IdleProc)Marshal.GetDelegateForFunctionPointer(doIdle, typeof(IdleProc));
-        // The second only makes sense with the first, which notices that a circuit runs.
-        if (Replace(tools, 13106, update, updateProc)) Replace(GetModuleHandle(null), 10433, doIdle, idleProc);
+        IntPtr tools = GetModuleHandle("SHARUTIL.dll");
+        if (updateAll != null || tools == IntPtr.Zero) return;
+        IntPtr update = PlaceOf(tools, "mfc140u.dll", "13106"); // CWnd::SendMessageToDescendants
+        IntPtr atIdle = PlaceOf(GetModuleHandle(null), "mfc140u.dll", "10433"); // CWinApp::OnIdle
+        if (update == IntPtr.Zero || atIdle == IntPtr.Zero) return;
+        updateAll = (UpdateProc)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(update), typeof(UpdateProc));
+        idle = (IdleProc)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(atIdle), typeof(IdleProc));
+        Replace(update, Marshal.GetFunctionPointerForDelegate(updateProc));
+        Replace(atIdle, Marshal.GetFunctionPointerForDelegate(idleProc));
     }
 
-    // A program file has a table with the addresses of the functions it uses from MFC, where
-    // they only have numbers. This finds one of them and puts another function in its place.
-    static bool Replace(IntPtr file, int number, IntPtr address, Delegate other)
+    // Analog circuits that crawl, above all with Rosetta. The equations of diodes and
+    // transistors are full of pow, exp and log. Wine's versions of these use old processor
+    // instructions that Rosetta has to imitate, which takes about ten times as long as
+    // Microsoft's versions. .NET brought those along, so the circuit engine gets them.
+    static void UseFastMath()
     {
-        int entry = Marshal.ReadInt32(file, Marshal.ReadInt32(file, 0x3C) + 0x80); // the import table
+        IntPtr engine = GetModuleHandle("SPICEIFS.dll"), fast = GetModuleHandle("ucrtbase_clr0400.dll");
+        if (mathReplaced || engine == IntPtr.Zero || fast == IntPtr.Zero) return;
+        mathReplaced = true;
+        foreach (KeyValuePair<string, IntPtr> place in PlacesOf(engine, "api-ms-win-crt-math-l1-1-0.dll"))
+        {
+            IntPtr address = GetProcAddress(fast, place.Key);
+            if (address != IntPtr.Zero) Replace(place.Value, address);
+        }
+    }
+
+    // A circuit that freezes for a minute or two when a switch is flipped while all LEDs are
+    // off. Rounding errors make the currents of eight equal LEDs jump by two trillionths of
+    // an ampere together. The engine wants to be exact to one, tries in vain and takes ever
+    // smaller steps. Multisim has a setting for this, ABSTOL, and NI's manual says that many
+    // circuits do not need the default of 1e-12. So this raises it when a circuit without a
+    // value of its own is run interactively.
+    static void KeepLedsFromFreezing()
+    {
+        IntPtr sender = GetModuleHandle("SpiceifsSch.dll");
+        if (send != null || sender == IntPtr.Zero) return;
+        IntPtr place = PlaceOf(sender, "SPICEIFS.dll", "?ExecuteShellCmd@CXSpiceSimInterface@xspiceif@@QAEHPB_W@Z");
+        if (place == IntPtr.Zero) return;
+        send = (CommandProc)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(place), typeof(CommandProc));
+        Replace(place, Marshal.GetFunctionPointerForDelegate(commandProc));
+    }
+
+    // Multisim talks to the engine in text. For every run it sends "set reset-options", then the
+    // circuit's settings one by one, and then the analysis. An interactive one follows the
+    // clock ("throttle") or has no end, which is 1e30 seconds.
+    static int OnCommand(IntPtr engine, IntPtr command)
+    {
+        string text = Marshal.PtrToStringUni(command) ?? "";
+        if (text == "set reset-options") toleranceSet = false;
+        else if (text.StartsWith("set abstol ")) toleranceSet = true;
+        else if (!toleranceSet && text.StartsWith("tran ") && (text.EndsWith(" throttle") || text.Contains(" 1000000000000000019884624838656 ")))
+        {
+            IntPtr tolerance = Marshal.StringToHGlobalUni("set abstol = 1e-10");
+            send(engine, tolerance);
+            Marshal.FreeHGlobal(tolerance);
+        }
+        return send(engine, command);
+    }
+
+    // A program file has a table with a place for every function that it uses from another file.
+    // The functions have names, only those of MFC have numbers.
+    static IEnumerable<KeyValuePair<string, IntPtr>> PlacesOf(IntPtr file, string library)
+    {
+        int entry = Marshal.ReadInt32(file, Marshal.ReadInt32(file, 0x3C) + 0x80);
         for (int name; (name = Marshal.ReadInt32(file, entry + 12)) != 0; entry += 20)
         {
-            if (!"mfc140u.dll".Equals(Marshal.PtrToStringAnsi(file + name), StringComparison.OrdinalIgnoreCase)) continue;
-            int numbers = Marshal.ReadInt32(file, entry), places = Marshal.ReadInt32(file, entry + 16);
-            for (int at = 0, found; (found = Marshal.ReadInt32(file, numbers + at)) != 0; at += 4)
-            {
-                IntPtr place = file + places + at;
-                if (found != (int.MinValue | number) || Marshal.ReadIntPtr(place) != address) continue;
-                replaced[place] = address;
-                Write(place, Marshal.GetFunctionPointerForDelegate(other));
-                return true;
-            }
+            if (!library.Equals(Marshal.PtrToStringAnsi(file + name), StringComparison.OrdinalIgnoreCase)) continue;
+            int functions = Marshal.ReadInt32(file, entry), places = Marshal.ReadInt32(file, entry + 16);
+            for (int at = 0, function; (function = Marshal.ReadInt32(file, functions + at)) != 0; at += 4)
+                yield return new KeyValuePair<string, IntPtr>(
+                    function < 0 ? (function & 0xFFFF).ToString() : Marshal.PtrToStringAnsi(file + function + 2), file + places + at);
         }
-        return false;
+    }
+
+    static IntPtr PlaceOf(IntPtr file, string library, string function)
+    {
+        foreach (KeyValuePair<string, IntPtr> place in PlacesOf(file, library))
+            if (place.Key == function) return place.Value;
+        return IntPtr.Zero;
+    }
+
+    static void Replace(IntPtr place, IntPtr address)
+    {
+        replaced[place] = Marshal.ReadIntPtr(place);
+        Write(place, address);
     }
 
     static void Write(IntPtr place, IntPtr address)
@@ -306,12 +366,12 @@ public sealed class MultisimFixes : AppDomainManager
     delegate IntPtr WindowProc(IntPtr window, uint message, IntPtr w, IntPtr l);
     delegate void UpdateProc(IntPtr window, uint message, IntPtr w, IntPtr l, int deep, int known);
     [UnmanagedFunctionPointer(CallingConvention.ThisCall)] delegate int IdleProc(IntPtr app, int count);
+    [UnmanagedFunctionPointer(CallingConvention.ThisCall)] delegate int CommandProc(IntPtr engine, IntPtr command);
     delegate void TimerProc(IntPtr window, uint message, IntPtr id, uint time);
 
     [DllImport("kernel32")] static extern uint GetCurrentThreadId();
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
     [DllImport("kernel32", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr library, string name);
-    [DllImport("kernel32")] static extern IntPtr GetProcAddress(IntPtr library, IntPtr number);
     [DllImport("kernel32")] static extern bool VirtualProtect(IntPtr place, IntPtr size, uint protection, out uint before);
     [DllImport("user32")] static extern IntPtr SetWindowsHookEx(int kind, HookProc hook, IntPtr library, uint thread);
     [DllImport("user32")] static extern bool UnhookWindowsHookEx(IntPtr hook);

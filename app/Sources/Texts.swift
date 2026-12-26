@@ -116,7 +116,7 @@ enum Texts {
         ("folder", "macOS will ask for access to your Documents and Desktop. Click Allow, or Multisim cannot open and save files there."),
         ("network", "If macOS asks about devices on your local network, you can click Don't Allow. Only a network licence needs it."),
         ("key", "In NI's licence window choose Activate if you have a licence, or Evaluate and then No for the 7-day evaluation."),
-        ("cpu", "For 8051 and PIC circuits, set TMAX to 0.001 and TSTEP to 1e-5 in Simulate > Analyses and simulation > Interactive Simulation."),
+        ("cpu", "For 8051 and PIC circuits, set TMAX to 0.01 in Simulate > Analyses and simulation > Interactive Simulation."),
     ]
     static let compilersFailed = "The C compilers were not installed. Assembly works. To try again, hold the Option key while you open this app."
     static let open = "Open Multisim"

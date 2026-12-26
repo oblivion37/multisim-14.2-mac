@@ -63,16 +63,12 @@ When Multisim starts for the first time:
 
 - macOS asks for access to your Documents and Desktop folders. Click Allow, or Multisim can't open and save files there.
 - macOS may also ask about devices on your local network, sometimes already during the installation. Only a network licence needs this, so you can click Don't Allow.
+- macOS may turn on Game Mode, because Wine is registered as a game. This does no harm, and you can turn it off in the menu bar.
 - NI's licence window opens. Click Activate if you have a licence. For the trial, click Evaluate and then No.
 
 ## 8051 and PIC
 
-Set the time step before you run a circuit with a microcontroller, otherwise the simulation is very slow. Go to Simulate > Analyses and simulation > Interactive Simulation, tick both boxes and enter:
-
-| Setting | Value |
-| --- | --- |
-| Maximum time step (TMAX) | `0.001` |
-| Initial time step (TSTEP) | `1e-5` |
+Before you run a new circuit with a microcontroller, go to Simulate > Analyses and simulation > Interactive Simulation, tick Maximum time step (TMAX) and enter `0.01`. Otherwise it runs more than 200 times slower. If the circuit also has AC signals, use a smaller value. Multisim saves the setting with the circuit.
 
 You can write programs in assembly or C. The compilers are already installed. To try an example, open File > Open samples > MCU > 805x samples > BlinkingLights.
 
@@ -111,7 +107,7 @@ Multisim 14.2 has [security holes](https://www.ni.com/en/support/security/availa
 
 ## How it works
 
-Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly and speeds up simulations. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
+Multisim is a Windows program, so the app runs it with [MetalSharp Wine](https://github.com/metalsharp/MetalSharp-Wine). On macOS 15 and 26, Wine needs Apple's Rosetta, and the app installs that too if your Mac doesn't have it. The installation is done by [setup.sh](app/Resources/setup.sh), which checks the SHA-256 of every download. [multisim-fixes.cs](app/Resources/multisim-fixes.cs) corrects a few windows that Wine doesn't show properly and speeds up simulations. It also raises the tolerance ABSTOL from 1e-12 to 1e-10 for interactive simulations if the circuit doesn't have its own value, because circuits with several LEDs can freeze otherwise. [NOTICE.md](NOTICE.md) lists what is downloaded and from where.
 
 To build the app yourself, install Apple's Command Line Tools (`xcode-select --install`) and run:
 

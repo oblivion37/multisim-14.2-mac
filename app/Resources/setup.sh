@@ -685,11 +685,13 @@ picc-9_82-win.exe|PICC|9.82/bin/picc.exe"
   ((missing == 0))
 }
 
-# multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows, and keeps
-# circuits from standing still on slower Macs. Its source goes next to it last, and tells
-# the app which version is installed. If this fails, the next start tries again.
+# multisim-fixes.cs corrects what Wine gets wrong about Multisim's windows, and speeds up
+# circuits. Its source goes next to it last, and tells the app which version is
+# installed. If this fails, the next start tries again.
 install_fixes() {
   local folder="$PREFIX/drive_c/$SUITE" temp="$PREFIX/drive_c/windows/temp"
+  # In this Wine, Cmd+click locks the mouse inside a window, for games. Never lock it.
+  wine reg add 'HKCU\Software\Wine\X11 Driver' /v GrabPointer /t REG_SZ /d n /f
   # Without this, only a black frame moves when a window inside Multisim is dragged.
   wine reg add 'HKCU\Control Panel\Desktop' /v DragFullWindows /t REG_SZ /d 1 /f
   # NI's licence check also looks for licence dongles, which cannot be used here.
